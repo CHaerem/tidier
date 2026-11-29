@@ -41,7 +41,7 @@ const SYNC_PREFS = {
 async function syncPrefsHere(st, theirs) {
   const prefs = { ...SYNC_PREFS };
   for (const [sid, space] of Object.entries(st.map)) {
-    if (space === agentSpaceId) continue;
+    if (space === agentSpaceId || syncKept[sid]) continue;
     prefs[SYNC_PREF_COLOUR + sid] = { get: () => chosenColours[space] ?? null, plain: null, ok: v => v === null || hexColour(v) === v, set: v => setSpaceColour(space, v) };
   }
   const { os } = await browser.runtime.getPlatformInfo(), have = await browser.commands.getAll(), first = firstKeys(os);
@@ -57,7 +57,7 @@ async function syncPrefsHere(st, theirs) {
   // machines know it. One that is gone is "none" (null), so that it goes everywhere. One from
   // another machine in a space this machine does not have is not looked at here at all: it
   // is carried along as it came, since "not here" would read as removed.
-  const sidOf = new Map(Object.entries(st.map).filter(([, id]) => id !== agentSpaceId).map(([sid, id]) => [id, sid]));
+  const sidOf = new Map(Object.entries(st.map).filter(([sid, id]) => id !== agentSpaceId && !syncKept[sid]).map(([sid, id]) => [id, sid]));
   const shared = f => (f && sidOf.has(f.space) ? { name: f.name, space: sidOf.get(f.space), what: f.what, ...(f.what === "feed" ? { feed: f.feed } : { search: f.search }) } : null);
   const local = (id, v) => v && liveFolderFrom({ ...v, id, space: st.map[v.space] });
   const own = await liveOwn.get();
@@ -81,8 +81,9 @@ const syncPrefsHighest = item => Math.max(0, ...Object.values(item && typeof ite
 
 // One round: what is chosen here and what the other machines chose become one, what came
 // is set here, and the item to write is returned. `st.prefs` is what was agreed last time,
-// by which a change made here since is known. `stamp`: the round's clock (sync.js).
-async function syncPrefsMerge(st, remote, stamp) {
+// by which a change made here since is known. `stamp`: the round's clock (sync.js). `takingTheirs`:
+// the round that takes the other machines' setup, where nothing chosen here before counts.
+async function syncPrefsMerge(st, remote, stamp, takingTheirs = false) {
   const theirs = remote && typeof remote === "object" && !Array.isArray(remote) ? remote : {};
   const first = !st.prefs, agreed = st.prefs ?? {}, merged = { ...theirs }; // (what is not known here is carried along)
   const refused = {};
@@ -91,7 +92,7 @@ async function syncPrefsMerge(st, remote, stamp) {
     // Changed here since the last round: chosen now. Else as agreed. With nothing agreed about
     // it, it counts only if it is not as it came: chosen now, or, in the first round of all,
     // some time before, which nobody knows, so before everything that has a time.
-    const mine = was ? (same(was[0], now) ? was : [now, stamp()]) : same(now, pref.plain) ? null : [now, first ? 0 : stamp()];
+    const mine = was ? (same(was[0], now) ? was : [now, stamp()]) : same(now, pref.plain) || takingTheirs ? null : [now, first ? 0 : stamp()];
     const came = syncPrefEntry(theirs[name]), other = came && pref.ok(came[0]) ? came : null;
     const wins = mine && (!other || mine[1] > other[1]) ? mine : other;
     if (!wins) { delete merged[name]; continue; } // (one that cannot be read is not kept going)
@@ -100,6 +101,12 @@ async function syncPrefsMerge(st, remote, stamp) {
     // that same time, so that the next round tries again, and does not take what stayed for
     // a change made here and send it to every machine.
     if (!same(wins[0], now)) await Promise.resolve(pref.set(wins[0])).catch(err => { noteError(err); refused[name] = [now, wins[1]]; });
+  }
+  // Nothing of a space kept on one machine (syncLeaveOut, syncmerge.js): its colour, or a live
+  // folder in it, goes from what is shared, on every machine alike, so that none writes it back.
+  for (const [name, entry] of Object.entries(merged)) {
+    const sid = name.startsWith(SYNC_PREF_COLOUR) ? name.slice(SYNC_PREF_COLOUR.length) : name.startsWith(SYNC_PREF_LIVE) ? syncPrefEntry(entry)?.[0]?.space : null;
+    if (sid && syncKept[sid]) { delete merged[name]; delete refused[name]; }
   }
   st.prefs = { ...merged, ...refused };
   return merged;

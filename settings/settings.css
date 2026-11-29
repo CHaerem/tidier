@@ -156,6 +156,20 @@ ol.steps > li > button:first-child { margin-top: -5px; } /* a step that is only 
 .file-input { display: block; margin-top: 4px; }
 h3 { margin: 14px 0 6px; font-size: var(--size); line-height: 20px; font-weight: 500; }
 .ticks { display: flex; flex-wrap: wrap; gap: 0 16px; }
+/* A space on this machine: shown here on the left, shared with the other machines on the right. */
+.space-here { display: flex; align-items: flex-start; gap: 16px; }
+.space-here > :first-child { flex: 1; min-width: 0; }
+.space-here .shared { flex: none; width: 56px; margin: 0; text-align: center; }
+.space-here.heads { align-items: baseline; }
+.space-here.heads h3 { margin: 14px 0 4px; }
+/* One hidden for a reason the page cannot undo: its dot in line with the dots beside ticks. */
+.line.why { padding-left: 20px; gap: 8px; }
+#machine-name { flex: 0 1 220px; }
+/* Two ways to begin sync, each with what it does under it. */
+#sync-choice { margin: 12px 0; }
+#sync-choice h3 { margin-top: 0; }
+#sync-choice .way { margin-bottom: 10px; }
+#sync-choice .way > button { margin: 0 0 4px; }
 [hidden] { display: none !important; }
 
 /* Spaces: one calm line each, the rest under More. */

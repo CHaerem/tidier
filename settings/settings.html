@@ -35,39 +35,33 @@
       <p class="hint">Without the next permission, a page's first request can go out in the wrong space before Tidier opens it again in the right one.</p>
       <button id="allow-isolation">Let Tidier stop pages loading in the wrong space</button>
     </div>
-    <div id="spaces-here" hidden></div>
   </section>
 
   <section id="sync-section">
-    <h2>The same on every machine</h2>
-    <label class="line"><input type="checkbox" id="sync-on"><span class="label-text">Keep essentials, folders, saved tabs, rules, spaces and settings the same on every machine</span></label>
-    <p class="hint">Through Firefox Sync: this Firefox must be signed in to a Firefox account, with Add-ons ticked in its Sync settings. Ordinary tabs and what is open stay on each machine. When you turn this on, what is here and what your other machines have are put together, after a copy is made.</p>
+    <h2>Your machines</h2>
+    <label class="line"><input type="checkbox" id="sync-on"><span class="label-text">Keep the same setup on all my machines</span></label>
+    <p class="hint">Essentials, folders, saved tabs, rules, spaces and settings go through Firefox Sync: sign in to Firefox, and tick Add-ons in its Sync settings. Ordinary tabs and what is open stay on each machine.</p>
+    <div id="sync-choice" hidden></div>
     <p id="sync-state" hidden></p>
     <p id="sync-left" hidden></p>
-  </section>
-
-  <section>
-    <h2>Rules</h2>
-    <p class="hint">An address always opens in a given space. Text to find in the address, or /a regular expression/ (no look-around or back-references). Looked at for a tab's first page and an address you choose, never for a link inside a page or a redirect.</p>
-    <div id="rules"></div>
-    <p class="line hint" id="rule-undo" hidden></p>
-    <button id="add-rule">Add a rule</button>
-  </section>
-
-  <section id="live-section">
-    <h2>Live folders</h2>
-    <p class="hint">A folder that fills itself: your open pull requests or issues on GitHub, the repositories you work in (those of the pull requests you were in on lately, with how many wait for your review), or a feed's newest entries. GitHub is asked by a small helper on this machine, with the login its own tool (gh) has there; nothing of that login comes to Tidier. A search is always among what is open and yours, and its words only narrow it.</p>
-    <div id="live-folders"></div>
-    <p class="hint" id="live-state" hidden></p>
-    <button id="add-live">Add a live folder</button>
+    <div id="sync-machines" hidden></div>
+    <div id="spaces-here" hidden></div>
   </section>
 
   <section>
     <h2>Tabs that tidy themselves</h2>
     <label>Close tabs not used for <input type="number" id="archive-hours" min="0" max="8760" step="1" required> <span class="nowrap">hours (0: never)</span></label>
-    <p class="hint">Essentials, tabs in folders, the tabs you are looking at and tabs playing sound stay. A closed tab is in its space's list of archived tabs.</p>
+    <p class="hint">Essentials, tabs in folders, tabs you are looking at and tabs playing sound stay. A closed tab is kept in its space's archive.</p>
     <label>Unload tabs not used for <input type="number" id="unload-hours" min="0" max="8760" step="0.25" required> <span class="nowrap">hours (0: never)</span></label>
-    <p class="hint">An unloaded tab stays in the list and frees its memory; its page comes back when you select it. With more than 20 loaded, a tab unseen for a quarter of an hour goes too. Essentials, the tabs you are looking at, tabs playing sound or in a call and pages with unsaved input stay loaded.</p>
+    <p class="hint">An unloaded tab stays in the list and frees its memory; its page comes back when you select it. With more than 20 loaded, one unseen for a quarter of an hour is unloaded too. Essentials, tabs you are looking at, tabs playing sound or in a call, and pages with unsaved input stay loaded.</p>
+  </section>
+
+  <section>
+    <h2>Rules</h2>
+    <p class="hint">An address that always opens in a given space: text to find in it, or /a regular expression/. Used for a tab's first page and an address you type or choose, never for a link inside a page.</p>
+    <div id="rules"></div>
+    <p class="line hint" id="rule-undo" hidden></p>
+    <button id="add-rule">Add a rule</button>
   </section>
 
   <section id="keys-section">
@@ -77,6 +71,14 @@
     <button id="keys-more" class="quiet" aria-expanded="false" hidden>More commands</button>
     <div id="keys-extra" hidden></div>
     <button id="keys-back" hidden>Back to the usual keys</button>
+  </section>
+
+  <section id="live-section">
+    <h2>Live folders</h2>
+    <p class="hint">A folder that fills itself: your open pull requests or issues on GitHub, the repositories you work in, or a feed's newest entries. GitHub is asked by a small helper on this machine, with the login of its own tool (gh); that login never comes to Tidier.</p>
+    <div id="live-folders"></div>
+    <p class="hint" id="live-state" hidden></p>
+    <button id="add-live">Add a live folder</button>
   </section>
 
   <section id="little-section">
@@ -100,8 +102,8 @@
   </section>
 
   <section>
-    <h2>A copy of your essentials and folders</h2>
-    <p class="hint">They are kept nowhere else, so Tidier makes a copy once a day, and keeps those of the last two weeks in <code>~/.config/tidier/copies</code> (its helper does that: <code>native/install.sh</code>). Taking one in adds what is missing here, and removes nothing; it can also bring another machine's spaces here.</p>
+    <h2>Copies</h2>
+    <p class="hint">Of your essentials and folders, once a day, kept for two weeks in <code>~/.config/tidier/copies</code> by Tidier's helper (<code>native/install.sh</code>). Taking one in adds what is missing here and removes nothing, so it is also the way back after sync.</p>
     <p id="copy-state"></p>
     <button id="copy-now">Make a copy now</button>
     <button id="copy-save">Save a copy as a file…</button>
@@ -113,16 +115,15 @@
       <button id="merge-cancel" class="quiet">Cancel</button>
     </div>
     <p id="merge-result"></p>
+    <div id="from-sidebery">
+      <h3>From Sidebery</h3>
+      <p class="hint">Sidebery's rules, the order of its spaces and which folders were closed can only be read from its export. Taking it in changes nothing else.</p>
+      <p><label>Import Sidebery's export <input type="file" class="file-input" id="sidebery-file" accept=".json"></label></p>
+      <p id="sidebery-result"></p>
+    </div>
   </section>
 
   <section id="claude-section"></section>
-
-  <section id="from-sidebery">
-    <h2>From Sidebery</h2>
-    <p class="hint">Sidebery's rules, the order of its spaces and which folders were closed can only be read from its export. Taking it in changes nothing else.</p>
-    <p><label>Import Sidebery's export <input type="file" class="file-input" id="sidebery-file" accept=".json"></label></p>
-    <p id="sidebery-result"></p>
-  </section>
 
   <p class="hint" id="version"></p>
   <script src="../sidebar/secondclick.js"></script>

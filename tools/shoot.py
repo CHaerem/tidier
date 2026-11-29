@@ -1161,6 +1161,19 @@ SETTINGS_IN_FULL = """
   }
   $("merge-result").textContent = "Took in 7 essentials, 3 folders and 12 saved tabs. Nothing here was removed.";
   if ($("keys-extra").hidden) $("keys-more").click(); // the commands with no key, shown
+  // Sync as it is with two other machines, one of which keeps a space to itself, and the question
+  // turning it on asks, with a setup from another machine (made up, in this Firefox's own storage.sync).
+  const W = window.wrappedJSObject ?? window, made = o => W.JSON.parse(JSON.stringify(o)), hours = h => Date.now() - h * 3600e3;
+  const spaces = [...document.querySelectorAll("#spaces input[type=text]")].map(i => i.value);
+  const syncOn = made({ on: true, waiting: false, problem: null, limit: 102400, bytes: 23000, left: [],
+    me: { name: "Studio", named: true, declared: false },
+    machines: [{ id: "a", name: "Studio", at: hours(0), here: true }, { id: "b", name: "Elvia Mac", at: hours(2), here: false }, { id: "c", name: "Laptop", at: hours(50), here: false }],
+    spaces: spaces.map((name, i) => ({ id: "firefox-container-" + (i + 1), name, color: ["#37adff", "#ff9f00", "#51cd00", "#ff4bda"][i % 4],
+      hidden: i === 2, declared: false, keptHere: i === 1, keptBy: i === 2 ? "Elvia Mac" : null })) });
+  W.browser.storage.sync.set(made({ "1/m.0": [["s", "sw", 5, spaces[0] ?? "Work", "orange", "briefcase"]],
+    "1/sw.0": [["e", "k1", 5, "https://jira.example/", "Jira"], ["e", "k2", 5, "https://mail.example/", "Mail"], ["f", "f1", 5, "Reading"]],
+    "m/b": ["Elvia Mac", "mac", hours(2)] })).then(() => W.askHowToStart())
+    .then(() => new Promise(done => setTimeout(done, 1500))).then(() => W.drawSync(syncOn)); // (after the page has drawn what that write told it)
   return 1;
 """
 
@@ -1193,6 +1206,7 @@ def settings(cam):
     pictures("settings")
     page()
     m.js(SETTINGS_IN_FULL)
+    time.sleep(2.5)
     m.chrome()
     pictures("settings-in-full")
     page()
