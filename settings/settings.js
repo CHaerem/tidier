@@ -75,7 +75,7 @@ function drawMovedNote() {
   // One thing a line: what happened first, then what is left to do, so it reads at a glance.
   const lines = [
     `Tidier now does what Sidebery did here, with its own sidebar, spaces and folders: ${counted(n.folders, "folder")} and ${counted(n.tabs, "tab")} came over${n.closed ? `, ${n.closed} of the folders closed, as in Sidebery` : ""}. A copy of everything was taken first.`,
-    n.hidden.length && `${andList(n.hidden)} had no space in Sidebery and ${n.hidden.length === 1 ? "is" : "are"} empty, so ${n.hidden.length === 1 ? "it is" : "they are"} hidden here: tick ${n.hidden.length === 1 ? "it" : "them"} under Shown on this machine to show ${n.hidden.length === 1 ? "it" : "them"}.`,
+    n.hidden.length && `${andList(n.hidden)} had no space in Sidebery and ${n.hidden.length === 1 ? "is" : "are"} empty, so ${n.hidden.length === 1 ? "it is" : "they are"} hidden here: tick ${n.hidden.length === 1 ? "it" : "them"} under Your machines to show ${n.hidden.length === 1 ? "it" : "them"}.`,
     "Sidebery is no longer needed: turn it off or remove it in about:addons. Its rules, the order of its spaces and which folders were closed can be read only from its export, so make that first (From Sidebery, below).",
   ];
   $("moved").replaceChildren(...lines.filter(Boolean).map(text => el("span", { className: "note-line", textContent: text })));

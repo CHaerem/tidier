@@ -160,9 +160,11 @@ Tidier is generic: this repository holds no one's setup, and nothing in it shoul
 4. Sync turned on there, with Add-ons ticked in Firefox Sync (or
    `services.sync.engine.extension-storage.force`). The setup is about 12 kB of the
    100 kB Firefox gives an add-on.
-5. The second Mac signs in to the same Firefox account, turns on sync, and gets the same
-   setup, with the daily Mac's work space hidden there: the first real sync between two
-   machines. What only a real screen can show is measured there (part C).
+5. The second Mac signs in to the same Firefox account, turns on sync, chooses "Use the
+   setup from my other machines", and gets the same setup, with the daily Mac's work space
+   not shared (ticked off under Your machines on the daily Mac) or hidden there: the first
+   real sync between two machines. What only a real screen can show is measured there
+   (part C).
 
 ## C. Trying it on the second Mac
 
@@ -227,6 +229,10 @@ Tidier is generic: this repository holds no one's setup, and nothing in it shoul
       Built and checked in a test Firefox, off by default; real Firefox Sync between two
       machines is not tried yet.
 - [x] Spaces hidden per machine. Hidden only: the data is on every machine.
+- [x] Turning sync on asks which setup to keep (the other machines', or both put together),
+      and can wait for the other machines' setup to come; the settings page lists the
+      machines that sync and when each was last seen; a space can be kept on one machine,
+      with nothing in it shared, and is hidden on the others.
 - [ ] Every Mac set up the same way.
 
 ## Stretch goal: made for working with Claude and other agents

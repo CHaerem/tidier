@@ -17,6 +17,11 @@
 // there is no timer at all. The state (syncState) is written only once a round has been
 // applied: one cut short is simply done again, and all of it is idempotent.
 //
+// Turning it on on a machine that already has a setup asks first (settings/sync.js): take the
+// other machines' setup, which makes this one like them, or put the two together. Each machine
+// says who it is and when it last took part (the machines' items, below), and a space can be
+// kept on one machine only, with nothing of what is in it shared (syncLeaveOut, syncmerge.js).
+//
 // Firefox Sync must be signed in, with Add-ons turned on in its settings (MDN), which also
 // syncs which add-ons are installed. The Firefox setting services.sync.engine.extension-storage.force
 // syncs only this data. It brings changes every ten minutes or so. Without it, nothing goes
@@ -33,6 +38,9 @@ let syncTimer = null;
 let syncProblem = null;
 const syncWrote = new Map(); // key -> the item as this machine last wrote it, to tell it from another machine's
 let syncStateWritten = null; // the state as last written: most rounds change nothing, and then write nothing
+let syncWaiting = false; // for the other machines' setup, which has not come yet
+let syncKept = {}; // sid -> the machine that keeps that space to itself, as this round knows it
+const SYNC_UNSHARED_KEY = "unsharedSpaces"; // container ids of spaces this machine keeps to itself
 
 // Soon, batched: the first change starts the wait and later ones are taken along, so
 // that a stream of changes cannot put a round off for ever.
@@ -54,7 +62,8 @@ const syncSharedChanged = (key, change) => !SYNC_SHARED_PART[key] || JSON.string
 
 function syncOnStorage(changes, area) {
   if (area === "local" && SYNC_WATCHED.some(k => k in changes && syncSharedChanged(k, changes[k]))) syncSoon();
-  if (area === "sync" && Object.entries(changes).some(([k, c]) => syncWrote.get(k) !== JSON.stringify(c.newValue))) syncSoon();
+  // (A machine saying it is there changes nothing shared: see syncMachineWrite.)
+  if (area === "sync" && Object.entries(changes).some(([k, c]) => !k.startsWith(SYNC_MACHINE_PREFIX) && syncWrote.get(k) !== JSON.stringify(c.newValue))) syncSoon();
 }
 // Firefox hands a listener every write to storage, all of the tab record, old and new: only
 // while this is on. The daily browser, which gets every commit, must not pay for it.
@@ -114,7 +123,7 @@ async function syncMatchSpaces(st, remote) {
 const syncClip = title => (typeof title === "string" ? title.slice(0, SYNC_TITLE_CHARS).replace(/[\ud800-\udbff]$/, "") : undefined);
 const syncDefined = item => Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined && v !== null));
 
-async function syncSnapshot(st) {
+async function syncSnapshot(st, kept = syncKept) {
   const here = emptySyncDoc();
   const containers = await browser.contextualIdentities.query({});
   const sidOf = new Map(Object.entries(st.map).map(([sid, id]) => [id, sid]));
@@ -126,11 +135,19 @@ async function syncSnapshot(st) {
     const sid = sidOf.get(c.cookieStoreId);
     if (sid) here.spaces[sid] = syncDefined({ name: c.name, color: c.color, icon: c.icon });
   }
+  // A space kept on one machine: its name and look only, and nothing that is in it. This machine
+  // says which it keeps, and that it no longer keeps one (an empty list).
+  const me = syncMachineMemory?.id, said = syncKeptBy(st.doc);
+  for (const sid of Object.keys(st.map)) {
+    if (kept[sid] === me) here.order[SYNC_KEPT + sid] = [me];
+    else if (said[sid] === me) here.order[SYNC_KEPT + sid] = [];
+  }
+  const spaceOf = id => { const sid = sidOf.get(id); return sid && !kept[sid] ? sid : undefined; };
   const list = await getList();
   const inSpace = new Map();
   const note = (scope, id) => { if (!inSpace.has(scope)) inSpace.set(scope, []); inSpace.get(scope).push(syncShort(id)); };
   for (const e of list) {
-    const space = sidOf.get(e.cookieStoreId);
+    const space = spaceOf(e.cookieStoreId);
     if (!space || !isWeb(e.url)) continue;
     here.essentials[e.key] = syncDefined({ url: e.url, title: syncClip(e.title), name: e.name, space });
     note("e:" + space, e.key);
@@ -139,19 +156,19 @@ async function syncSnapshot(st) {
   const isShared = key => isOwnFolder(all[key]) && !all[key].live;
   const folders = Object.entries(all).filter(([key]) => isShared(key)).sort((a, b) => (a[1].rank ?? 0) - (b[1].rank ?? 0));
   for (const [key, e] of folders) {
-    const space = sidOf.get(e.cookieStoreId);
+    const space = spaceOf(e.cookieStoreId);
     if (!space || e.forYou) continue;
     here.folders[key] = { name: e.name, space };
     note("f:" + space, key);
   }
   for (const [key, e] of Object.entries(all)) {
     if (e.group || e.liveFolder || !isWeb(e.saved?.url)) continue;
-    const space = sidOf.get(e.cookieStoreId), folder = folderKeyOf(all, key);
+    const space = spaceOf(e.cookieStoreId), folder = folderKeyOf(all, key);
     if (!space || !here.folders[folder]) continue;
     here.saved[key] = syncDefined({ url: e.saved.url, title: syncClip(e.saved.title ?? e.title), name: e.name, folder, space });
   }
   for (const r of await rulesList.get()) {
-    const space = sidOf.get(r.space), id = "r:" + r.url;
+    const space = spaceOf(r.space), id = "r:" + r.url;
     if (!space || here.rules[id]) continue;
     here.rules[id] = { space };
     note("rules", id);
@@ -346,10 +363,12 @@ async function syncApplyRecord(doc, here, idOf) {
 
 async function syncApplyRules(doc, idOf, st) {
   const rules = await rulesList.get();
+  // (Nor is one of a space kept on one machine, which the shared rules say nothing about.)
+  const keptHere = new Set(Object.keys(syncKept).map(sid => st.map[sid]).filter(Boolean));
   const wanted = syncRanked(Object.keys(doc.rules).filter(id => !doc.rules[id].gone && idOf(doc.rules[id].space)), doc.order.rules?.list)
     .map(id => ({ url: id.slice(2), space: idOf(doc.rules[id].space) }));
   // A rule whose space this machine does not know is left as it was.
-  const known = new Set([...Object.values(st.map), NO_CONTAINER]);
+  const known = new Set([...Object.values(st.map), NO_CONTAINER].filter(id => !keptHere.has(id)));
   const next = [...wanted, ...rules.filter(r => !known.has(r.space))];
   if (JSON.stringify(next) === JSON.stringify(rules)) return false;
   rulesList.set(next);
@@ -436,10 +455,12 @@ async function syncApplyOrders(doc, here, idOf) {
 // everything in it, until a later round.
 async function syncApplySpaces(doc, here, st) {
   let changed = false;
+  const keeper = syncKeptBy(doc);
   for (const [sid, s] of Object.entries(doc.spaces)) {
     if (st.away[sid]) continue;
     const id = st.map[sid];
     if (!id) {
+      if (keeper[sid] && keeper[sid] !== syncMachineMemory?.id) continue; // another machine keeps it to itself
       const create = props => browser.contextualIdentities.create({ name: s.name, ...props });
       const c = await create({ color: s.color || "blue", icon: s.icon || "circle" }).catch(() => create({ color: "blue", icon: "circle" })).catch(noteError);
       if (c) { st.map[sid] = c.cookieStoreId; changed = true; }
@@ -498,21 +519,36 @@ async function syncRound() {
   if (!syncIsOn) return;
   try {
     const st = await syncStateNow();
+    const me = await syncMachine();
     const items = await browser.storage.sync.get(null);
     const remote = docFromItems(items);
+    // Their setup was chosen, and none has come yet: nothing goes from here until it has, or this
+    // machine's would be theirs. Firefox Sync brings it, and that starts the next round.
+    const theirs = !st.seen && st.way === "theirs";
+    syncWaiting = theirs && !syncHasSetup(remote);
+    if (syncWaiting) { syncProblem = null; setNotice("sync", null); return; }
     st.clock = Math.max(st.clock, syncHighest(remote), syncPrefsHighest(items[SYNC_PREFS_KEY])); // syncprefs.js
     const stamp = () => (st.clock = Math.max(Date.now(), st.clock + 1));
     if (!st.seen) await syncKeepCopy(); // the first merge: there is a way back from it
     const dropped = await syncMatchSpaces(st, remote);
+    const own = theirs ? await syncKeepOwnSpaces(st, remote) : [];
+    syncKept = await syncKeptNow(st, remote, me);
+    const out = new Set(Object.keys(syncKept));
     const here = await syncSnapshot(st);
     // A space whose container went this very round (even if one of its name is here again) says
     // nothing about what is in it: essentials.js has dropped its essentials, and you deleted nothing.
     const isHere = sid => sid === SYNC_NO_SPACE || (!!st.map[sid] && !dropped.has(sid));
-    const merged = mergeSynced(noteLocalChanges(st.doc, here, st.seen, stamp, isHere), remote);
+    const local = theirs ? syncTakeTheirs(here, remote, stamp) : noteLocalChanges(st.doc, here, st.seen, stamp, isHere);
+    let merged = syncLeaveOut(mergeSynced(local, remote), out);
     st.clock = Math.max(st.clock, syncHighest(merged));
     st.seen = syncSeen(await syncApply(merged, here, st));
+    if (theirs) {
+      merged = syncDropPassing(merged);
+      delete st.way;
+      for (const id of own) await setSpaceHidden(id, true); // hiddenspaces.js: not the last that shows
+    }
     st.doc = merged;
-    const prefs = await syncPrefsMerge(st, items[SYNC_PREFS_KEY], stamp); // syncprefs.js: the colours and settings chosen
+    const prefs = await syncPrefsMerge(st, items[SYNC_PREFS_KEY], stamp, theirs); // syncprefs.js: the colours and settings chosen
     // What was applied first, and only then that it was seen: the record is written a moment
     // after a change, and a state that is ahead of it (a crash, a quit, an update just now) would
     // at the next start read as you having deleted all that just came, on every machine.
@@ -521,6 +557,8 @@ async function syncRound() {
     if (text !== syncStateWritten) { await browser.storage.local.set({ syncState: st }); syncStateWritten = text; }
     await syncWrite(merged, items);
     await syncPrefsWrite(prefs, items);
+    await syncMachineWrite(items);
+    await syncHideKeptElsewhere(st, me);
     syncProblem = null;
     setNotice("sync", null);
   } catch (err) {
@@ -530,13 +568,116 @@ async function syncRound() {
   }
 }
 
-// Turning it on is a merge, never an overwrite: what is here and what the other machines have
-// both stay. What was deleted while it was off comes back rather than being deleted everywhere,
-// since "deleted" can only be known from what was seen a moment before.
-async function syncTurn(on) {
+// --- A space kept on one machine --------------------------------------------------------
+// Which spaces this machine keeps to itself (the settings page), as sids.
+async function syncKeptHere(st) {
+  const ids = (await browser.storage.local.get(SYNC_UNSHARED_KEY))[SYNC_UNSHARED_KEY];
+  const sidOf = new Map(Object.entries(st.map).map(([sid, id]) => [id, sid]));
+  return new Set((Array.isArray(ids) ? ids : []).map(id => sidOf.get(id)).filter(Boolean));
+}
+
+// Which machine keeps which space, for this round: the newest word on it from the others,
+// and for this machine what it has chosen. (One it kept and whose container was removed here
+// stays kept: an empty list would hand the others' copies of it to every machine.)
+async function syncKeptNow(st, remote, me) {
+  const mine = await syncKeptHere(st);
+  const kept = syncKeptByNewest(st.doc, remote);
+  for (const [sid, by] of Object.entries(kept)) if (by === me.id && st.map[sid] && !mine.has(sid)) delete kept[sid];
+  for (const sid of mine) kept[sid] = me.id;
+  return kept;
+}
+
+// Taking the other machines' setup: a space they do not have stays on this machine, with
+// everything in it, kept to itself and hidden (after the round, when theirs are here to
+// show). Its logins are in it, so it is never removed. Returns the containers to hide.
+async function syncKeepOwnSpaces(st, remote) {
+  const ids = Object.entries(st.map).filter(([sid, id]) => !syncOwn(remote.spaces, sid) && id !== agentSpaceId).map(([, id]) => id);
+  if (!ids.length) return [];
+  const stored = (await browser.storage.local.get(SYNC_UNSHARED_KEY))[SYNC_UNSHARED_KEY];
+  await browser.storage.local.set({ [SYNC_UNSHARED_KEY]: [...new Set([...(Array.isArray(stored) ? stored : []), ...ids])] });
+  return ids;
+}
+
+// A space another machine keeps to itself is hidden here (hiddenspaces.js), if this machine
+// has a container of that name; none is made for it.
+async function syncHideKeptElsewhere(st, me) {
+  const ids = syncIsOn ? Object.entries(syncKept).filter(([sid, by]) => by !== me?.id && st?.map[sid]).map(([sid]) => st.map[sid]).sort() : [];
+  const stored = (await browser.storage.local.get(KEPT_ELSEWHERE_KEY))[KEPT_ELSEWHERE_KEY];
+  if (JSON.stringify(Array.isArray(stored) ? stored : []) === JSON.stringify(ids)) return;
+  await browser.storage.local.set({ [KEPT_ELSEWHERE_KEY]: ids });
+  await rereadHiddenSpaces();
+}
+
+// From the settings page: keep a space here alone, or share it again. One another machine
+// keeps is that machine's to share.
+async function syncKeepSpace(id, keep) {
+  if (keep && hiddenSpacesKeptElsewhere.has(id)) return;
+  const stored = (await browser.storage.local.get(SYNC_UNSHARED_KEY))[SYNC_UNSHARED_KEY];
+  const list = (Array.isArray(stored) ? stored : []).filter(x => x !== id);
+  if (keep) list.push(id);
+  await browser.storage.local.set({ [SYNC_UNSHARED_KEY]: list });
+  syncSoon();
+}
+
+// --- Which machines sync ----------------------------------------------------------------
+// Each machine says who it is in an item of its own, "m/" + its id: its name, its system, and
+// when it last took part in a round, at most once an hour, so that a machine in use does not
+// write all day. Nothing answers it (syncOnStorage): it changes nothing that is shared, and is
+// only shown on the settings page. The name is chosen there, or declared for the machine in
+// Tidier's managed storage ("machineName"), which wins.
+const SYNC_MACHINE_PREFIX = "m/";
+const SYNC_MACHINE_EVERY_MS = 3600e3;
+const SYNC_MACHINE_FORGET_MS = 90 * 24 * 3600e3; // one not heard of for so long has gone, and leaves the list
+const SYNC_MACHINE_PLAIN = { mac: "Mac", win: "Windows PC", linux: "Linux machine" };
+let syncMachineMemory = null;
+const syncMachineAt = item => (Array.isArray(item) && Number.isFinite(item[2]) ? item[2] : 0);
+const syncNameText = v => (typeof v === "string" ? v.trim().slice(0, 40).toWellFormed() : "");
+
+async function syncMachine() {
+  if (syncMachineMemory) return syncMachineMemory;
+  const stored = await browser.storage.local.get(["machineId", "machineName"]);
+  const declared = syncNameText((await browser.storage.managed.get("machineName").catch(() => ({}))).machineName);
+  const { os } = await browser.runtime.getPlatformInfo();
+  let id = stored.machineId;
+  if (typeof id !== "string" || !id) {
+    id = crypto.randomUUID().slice(0, 8);
+    await browser.storage.local.set({ machineId: id });
+  }
+  const chosen = syncNameText(stored.machineName);
+  return (syncMachineMemory = { id, os, name: declared || chosen || SYNC_MACHINE_PLAIN[os] || "Machine", named: !!(declared || chosen), declared: !!declared });
+}
+
+async function syncMachineWrite(items) {
+  const me = await syncMachine(), key = SYNC_MACHINE_PREFIX + me.id, was = items[key], now = Date.now();
+  const gone = Object.keys(items).filter(k => k.startsWith(SYNC_MACHINE_PREFIX) && k !== key && now - syncMachineAt(items[k]) > SYNC_MACHINE_FORGET_MS);
+  if (gone.length) await browser.storage.sync.remove(gone);
+  if (Array.isArray(was) && was[0] === me.name && was[1] === me.os && now - syncMachineAt(was) < SYNC_MACHINE_EVERY_MS) return;
+  const value = [me.name, me.os, now];
+  syncWrote.set(key, JSON.stringify(value));
+  await browser.storage.sync.set({ [key]: value });
+}
+
+const syncMachines = (items, me) => Object.entries(items).filter(([k, v]) => k.startsWith(SYNC_MACHINE_PREFIX) && Array.isArray(v) && typeof v[0] === "string")
+  .map(([k, v]) => ({ id: k.slice(SYNC_MACHINE_PREFIX.length), name: syncNameText(v[0]) || "Machine", at: syncMachineAt(v), here: k === SYNC_MACHINE_PREFIX + me.id }))
+  .sort((a, b) => b.here - a.here || b.at - a.at);
+
+async function syncNameMachine(name) {
+  await browser.storage.local.set({ machineName: syncNameText(name) });
+  syncMachineMemory = null;
+  if (syncIsOn) await syncMachineWrite(await browser.storage.sync.get(null));
+}
+
+// Turning it on asks first, on the settings page, when this machine already has a setup:
+// "together" is a merge, never an overwrite, where what is here and what the other machines
+// have both stay; "theirs" makes this machine like them (syncTakeTheirs), after a copy, and
+// waits for their setup if none has come yet. What was deleted while it was off comes back
+// rather than being deleted everywhere, since "deleted" can only be known from what was seen
+// a moment before.
+async function syncTurn(on, way) {
   clearTimeout(syncTimer);
   syncTimer = null;
   syncIsOn = !!on;
+  syncWaiting = false;
   syncListen();
   if (!syncIsOn) { syncProblem = null; setNotice("sync", null); } // what is off has no problem to show
   await browser.storage.local.set({ syncOn: syncIsOn });
@@ -544,9 +685,16 @@ async function syncTurn(on) {
   st.doc = emptySyncDoc();
   st.seen = null;
   delete st.prefs; // syncprefs.js: what was agreed is not known any more either
+  if (syncIsOn && way === "theirs") st.way = "theirs"; else delete st.way;
   await browser.storage.local.set({ syncState: st });
   syncStateWritten = null;
-  if (syncIsOn) await syncRound();
+  if (syncIsOn) return syncRound();
+  // Off: this machine is not among those that sync any more, and what another machine keeps
+  // to itself is not known here now, so it is not hidden for that.
+  const me = await syncMachine(), key = SYNC_MACHINE_PREFIX + me.id;
+  if (key in (await browser.storage.sync.get(key).catch(() => ({})))) await browser.storage.sync.remove(key).catch(noteError);
+  syncKept = {};
+  await syncHideKeptElsewhere(st, me);
 }
 
 // When Tidier starts. A browser that never had this on only looks.
@@ -558,14 +706,37 @@ async function startSync() {
 }
 
 // --- The settings page (settings/sync.js) ---------------------------------------------
+// What turning it on would join: what is here and what has come from the other machines, as
+// counts, so that the page can ask which setup to keep.
+async function syncAsk() {
+  const items = await browser.storage.sync.get(null);
+  const remote = docFromItems(items), me = await syncMachine();
+  const tmp = { map: {}, away: {}, doc: emptySyncDoc() };
+  await syncMatchSpaces(tmp, remote);
+  const keptHere = Object.fromEntries([...await syncKeptHere(tmp)].map(sid => [sid, me.id]));
+  const here = await syncSnapshot(tmp, keptHere);
+  const count = doc => ({
+    ...Object.fromEntries(["essentials", "folders", "saved", "rules"].map(kind => [kind, Object.values(doc[kind]).filter(item => !item.gone).length])),
+    spaces: Object.entries(doc.spaces).filter(([sid]) => !keptHere[sid]).map(([, s]) => s.name),
+  });
+  return { here: count(here), there: count(remote), hasHere: syncHasSetup(here), hasThere: syncHasSetup(remote), machines: syncMachines(items, me).filter(m => !m.here) };
+}
+
 async function syncReport() {
   const spaces = await containerSpaces();
+  const me = await syncMachine();
+  const machines = syncIsOn ? syncMachines(await browser.storage.sync.get(null).catch(() => ({})), me) : [];
+  const kept = (await browser.storage.local.get(SYNC_UNSHARED_KEY))[SYNC_UNSHARED_KEY] ?? [];
+  const st = syncIsOn ? await syncStateNow() : null;
+  const keeperOf = id => { const sid = Object.keys(st?.map ?? {}).find(k => st.map[k] === id); const by = sid && syncKept[sid]; return by && by !== me.id ? machines.find(m => m.id === by)?.name ?? "another machine" : null; };
   const report = {
-    on: syncIsOn, problem: syncProblem, limit: SYNC_QUOTA.total, bytes: 0, left: [],
-    spaces: spaces.map(s => ({ id: s.id, name: s.name, color: s.color, hidden: isHiddenSpace(s.id), declared: hiddenSpacesDeclared.has(s.id) })),
+    on: syncIsOn, waiting: syncWaiting, problem: syncProblem, limit: SYNC_QUOTA.total, bytes: 0, left: [],
+    me: { name: me.name, named: me.named, declared: me.declared }, machines,
+    spaces: spaces.map(s => ({ id: s.id, name: s.name, color: s.color, hidden: isHiddenSpace(s.id), declared: hiddenSpacesDeclared.has(s.id),
+      keptHere: kept.includes(s.id), keptBy: hiddenSpacesKeptElsewhere.has(s.id) ? keeperOf(s.id) ?? "another machine" : null })),
   };
   if (syncIsOn) {
-    const layout = syncItems((await syncStateNow()).doc);
+    const layout = syncItems(st.doc);
     report.bytes = await browser.storage.sync.getBytesInUse(null).catch(() => layout.bytes);
     report.left = layout.left;
   }
@@ -575,8 +746,11 @@ async function syncReport() {
 browser.runtime.onMessage.addListener((msg, sender) => {
   if (!String(msg?.type).startsWith("sync:") || sender.id !== browser.runtime.id || !sender.url?.startsWith(browser.runtime.getURL(""))) return;
   return serial(async () => {
-    if (msg.type === "sync:turn") await syncTurn(msg.on);
+    if (msg.type === "sync:ask") return syncAsk();
+    if (msg.type === "sync:turn") await syncTurn(msg.on, msg.way);
     else if (msg.type === "sync:hide") { await setSpaceHidden(msg.space, msg.hidden); syncSoon(); }
+    else if (msg.type === "sync:keep") await syncKeepSpace(msg.space, !!msg.keep);
+    else if (msg.type === "sync:name") await syncNameMachine(msg.name);
     return syncReport();
   });
 });

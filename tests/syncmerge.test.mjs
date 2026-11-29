@@ -7,8 +7,10 @@ import vm from "node:vm";
 
 // Run in this realm, so that its objects compare as plain objects.
 const src = readFileSync(new URL("../syncmerge.js", import.meta.url), "utf8");
-const { mergeSynced, noteLocalChanges, syncSeen, syncItems, docFromItems, emptySyncDoc, syncSpaceId, syncHighest, syncShort, SYNC_QUOTA, SYNC_KEEP_GONE_MS } =
-  vm.runInThisContext(`(() => { ${src}; return { mergeSynced, noteLocalChanges, syncSeen, syncItems, docFromItems, emptySyncDoc, syncSpaceId, syncHighest, syncShort, SYNC_QUOTA, SYNC_KEEP_GONE_MS }; })()`);
+const { mergeSynced, noteLocalChanges, syncSeen, syncItems, docFromItems, emptySyncDoc, syncSpaceId, syncHighest, syncShort, SYNC_QUOTA, SYNC_KEEP_GONE_MS,
+  syncKeptBy, syncKeptByNewest, syncLeaveOut, syncTakeTheirs, syncDropPassing, syncHasSetup } =
+  vm.runInThisContext(`(() => { ${src}; return { mergeSynced, noteLocalChanges, syncSeen, syncItems, docFromItems, emptySyncDoc, syncSpaceId, syncHighest, syncShort, SYNC_QUOTA, SYNC_KEEP_GONE_MS,
+    syncKeptBy, syncKeptByNewest, syncLeaveOut, syncTakeTheirs, syncDropPassing, syncHasSetup }; })()`);
 
 const NOW = 1800000000000;
 const doc = parts => ({ ...emptySyncDoc(), ...parts });
@@ -611,4 +613,47 @@ test("what other machines hold is taken for what it can be: no inherited names, 
   assert.deepEqual(Object.keys(got.folders), []);
   assert.deepEqual(Object.keys(got.spaces), ["s1"]);
   assert.deepEqual(got.spaces.s1, { at: 5, name: "Space" });
+});
+
+// --- A space kept on one machine, and taking the other machines' setup ----------------
+test("a space kept on one machine: nothing in it stays in the document, deletions neither, and the word on it goes through the items", () => {
+  const d = doc({
+    spaces: { s1: { name: "Work", at: 1 }, s2: { name: "Elvia", at: 1 } },
+    essentials: { a: e("https://a/", 1), b: e("https://b/", 1, { space: "s2" }), c: gone(5, { space: "s2" }) },
+    folders: { f: folder("F", 1, { space: "s2" }) }, saved: { t: tab("https://t/", "f", 1, { space: "s2" }) },
+    rules: { "r:x": { space: "s2", at: 1 }, "r:y": { space: "s1", at: 1 } },
+    order: { "e:s2": { list: ["b"], at: 1 }, "s:f": { list: ["t"], at: 1 }, "e:s1": { list: ["a"], at: 1 }, "k:s2": { list: ["mac1"], at: 7 } },
+  });
+  const kept = syncKeptBy(d);
+  assert.deepEqual(kept, { s2: "mac1" });
+  const out = syncLeaveOut(d, new Set(Object.keys(kept)));
+  assert.deepEqual(Object.keys(out.essentials), ["a"]);
+  assert.deepEqual([Object.keys(out.folders), Object.keys(out.saved), Object.keys(out.rules)], [[], [], ["r:y"]]);
+  assert.deepEqual(Object.keys(out.order).sort(), ["e:s1", "k:s2"]);
+  assert.deepEqual(Object.keys(out.spaces), ["s1", "s2"], "the space itself stays, so the others know of it");
+  assert.deepEqual(syncKeptBy(docFromItems(syncItems(out).items)), { s2: "mac1" });
+  // Shared again: the newest word wins, whatever a rename did meanwhile.
+  const again = doc({ order: { "k:s2": { list: [], at: 9 } }, spaces: { s2: { name: "Elvia 2", at: 10 } } });
+  assert.deepEqual(syncKeptByNewest(d, again), {});
+  assert.deepEqual(syncKeptBy(merge(d, doc({ spaces: { s2: { name: "Renamed", at: 20 } } }))), { s2: "mac1" });
+});
+
+test("taking the other machines' setup: what only this machine has goes, theirs wins where both have it, and the removals are not kept", () => {
+  const here = doc({ spaces: { s1: { name: "Work" } }, essentials: { a: e("https://a/"), both: e("https://old/") },
+    folders: { f: folder("Mine") }, saved: { t: tab("https://t/", "f") }, rules: { "r:x": { space: "s1" } }, order: { "e:s1": ["a", "both"] } });
+  for (const kind of ["essentials", "folders", "saved"]) for (const item of Object.values(here[kind])) delete item.at;
+  const remote = doc({ spaces: { s1: { name: "Work", at: 1 } }, essentials: { both: e("https://new/", 1), r: e("https://r/", 50) }, order: { "e:s1": { list: ["r", "both"], at: 50 } } });
+  let clock = 100;
+  const merged = mergeSynced(syncTakeTheirs(here, remote, () => ++clock), remote);
+  assert.equal(merged.essentials.a.gone, 1);
+  assert.equal(merged.essentials.both.url, "https://new/", "theirs, even from their first merge");
+  assert.equal(merged.essentials.r.url, "https://r/");
+  assert.equal(merged.folders.f.gone, 1);
+  assert.equal(merged.saved.t.gone, 1);
+  assert.equal(merged.rules["r:x"].gone, 1);
+  assert.deepEqual(merged.order["e:s1"].list, ["r", "both"]);
+  const kept = syncDropPassing(merged);
+  assert.deepEqual([Object.keys(kept.essentials).sort(), Object.keys(kept.folders), Object.keys(kept.saved), Object.keys(kept.rules)], [["both", "r"], [], [], []]);
+  assert.equal(syncHasSetup(remote), true);
+  assert.equal(syncHasSetup(doc({ spaces: { s1: { name: "Work", at: 1 } }, essentials: { x: gone(3) } })), false, "spaces and deletions are no setup");
 });

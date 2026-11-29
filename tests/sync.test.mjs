@@ -942,6 +942,167 @@ test("two machines used at random, with the real scripts, end up holding the sam
   }
 });
 
+// --- Which setup to keep, machines, and a space kept on one -------------------------
+const turnOnWay = (x, way) => x.send({ type: "sync:turn", on: true, way }, SETTINGS);
+const ask = x => x.send({ type: "sync:ask" }, SETTINGS);
+const keep = (x, space, kept = true) => x.send({ type: "sync:keep", space, keep: kept }, SETTINGS);
+const urls = ff => (ff.store.essentials || []).map(e => e.url).sort();
+const plain = value => JSON.parse(JSON.stringify(value)); // (made in the scripts' own world)
+const containerNamed = (ff, name) => Object.keys(ff.identities).find(id => ff.identities[id].name === name);
+
+test("asked before it is turned on: what is here and what the other machines have, in counts", async () => {
+  const { A, B, server, machines, end } = await pair();
+  assert.equal((await ask(B.x)).hasHere, false, "a machine with nothing of its own is not asked");
+  await pin(A.x, A.ff, A.w.id, "https://a.example/", c(1));
+  await A.x.js("createFolder")("Reading", c(2));
+  await x_name(A.x, "Elvia Mac");
+  await turnOn(A.x);
+  await syncAround(server, machines, 1);
+  await pin(B.x, B.ff, B.w.id, "https://b.example/", c(7));
+  const a = await ask(B.x);
+  assert.equal(a.hasHere, true);
+  assert.equal(a.hasThere, true);
+  assert.deepEqual([a.here.essentials, a.here.folders, a.there.essentials, a.there.folders], [1, 0, 1, 1]);
+  assert.deepEqual(plain(a.machines.map(m => m.name)), ["Elvia Mac"], "and which machines it comes from");
+  assert.equal(B.ff.syncWrites, undefined, "asking writes nothing");
+  end();
+});
+const x_name = (x, name) => x.send({ type: "sync:name", name }, SETTINGS);
+
+test("taking the other machines' setup makes this one like them, after a copy; a space only here stays here, hidden and unshared", async () => {
+  const { A, B, server, machines, end } = await pair({ 1: "Work", 2: "Private" }, { 5: "Private", 7: "Work", 8: "Extra" });
+  await pin(A.x, A.ff, A.w.id, "https://jira.example/", c(1));
+  await A.x.js("createFolder")("From A", c(1));
+  await turnOn(A.x);
+  await syncAround(server, machines, 1);
+  await pin(B.x, B.ff, B.w.id, "https://only-b.example/", c(7));
+  await pin(B.x, B.ff, B.w.id, "https://extra.example/", c(8));
+  await B.x.js("createFolder")("From B", c(7));
+  await B.x.js("rulesList.set")([{ url: "only-b-rule", space: c(7) }]);
+  await turnOnWay(B.x, "theirs");
+  assert.deepEqual(B.ff.store.copyBeforeSync.data.essentials.map(e => e.url).sort(), ["https://extra.example/", "https://only-b.example/"], "a copy of what was here, first");
+  await syncAround(server, machines);
+  assert.deepEqual(urls(A.ff), ["https://jira.example/"], "nothing of B's own went to A");
+  assert.deepEqual(urls(B.ff), ["https://extra.example/", "https://jira.example/"], "B has A's, and what is in its own space");
+  const folders = ff => Object.values(ff.store.syncedTabs || {}).filter(e => e.group).map(e => e.name).sort();
+  assert.deepEqual(folders(B.ff), ["From A"]);
+  assert.deepEqual(folders(A.ff), ["From A"]);
+  assert.deepEqual(B.ff.store.rules ?? [], [], "a rule only B had is gone too");
+  assert.ok(!containerNamed(A.ff, "Extra"), "B's own space was not made on A");
+  assert.ok(!JSON.stringify(A.ff.syncArea).includes("extra.example"));
+  const r = await report(B.x);
+  const extra = r.spaces.find(s => s.name === "Extra");
+  assert.deepEqual([extra.hidden, extra.keptHere], [true, true], "hidden here, and kept out of sync");
+  assert.ok(!(await bar(B.x, B.w.id)).includes("Extra"));
+  // From now on it is an ordinary merge: a change on B goes to A.
+  await pin(B.x, B.ff, B.w.id, "https://later-b.example/", c(7));
+  await syncAround(server, machines);
+  assert.deepEqual(urls(A.ff), ["https://jira.example/", "https://later-b.example/"]);
+  assert.deepEqual([...A.x.errors, ...B.x.errors], []);
+  end();
+});
+
+test("waiting for the other machines' setup: nothing goes from here until it has come", async () => {
+  const { A, B, server, machines, end } = await pair();
+  await pin(B.x, B.ff, B.w.id, "https://only-b.example/", c(7));
+  await turnOnWay(B.x, "theirs");
+  await pin(B.x, B.ff, B.w.id, "https://only-b2.example/", c(7));
+  await syncAround(server, machines);
+  assert.equal(B.ff.syncWrites, undefined, "nothing written");
+  assert.equal((await report(B.x)).waiting, true);
+  assert.equal(B.ff.store.essentials.length, 2, "and nothing changed here");
+  await pin(A.x, A.ff, A.w.id, "https://jira.example/", c(1));
+  await turnOn(A.x);
+  await syncAround(server, machines);
+  assert.equal((await report(B.x)).waiting, false);
+  assert.deepEqual(urls(B.ff), ["https://jira.example/"]);
+  assert.deepEqual(urls(A.ff), ["https://jira.example/"]);
+  assert.ok(B.ff.store.copyBeforeSync.data.essentials.length === 2, "the copy is of what was here then");
+  assert.deepEqual([...A.x.errors, ...B.x.errors], []);
+  end();
+});
+
+test("a space kept on one machine: nothing in it is shared, the others hide it, and sharing it again brings it", async () => {
+  const { A, B, server, machines, end } = await pair({ 1: "Work", 2: "Elvia" }, { 5: "Elvia", 7: "Work" });
+  await x_name(A.x, "Elvia Mac");
+  await pin(A.x, A.ff, A.w.id, "https://customer.example/", c(2));
+  await A.x.js("createFolder")("Customers", c(2));
+  await pin(A.x, A.ff, A.w.id, "https://jira.example/", c(1));
+  await turnOn(A.x);
+  await turnOn(B.x);
+  await syncAround(server, machines);
+  assert.deepEqual(urls(B.ff), ["https://customer.example/", "https://jira.example/"], "shared, to begin with");
+  await keep(A.x, c(2));
+  await syncAround(server, machines);
+  const shared = JSON.stringify(B.ff.syncArea);
+  assert.ok(!shared.includes("customer.example") && !shared.includes("Customers"), shared);
+  assert.ok(shared.includes("jira.example"), "the rest is shared as before");
+  assert.deepEqual(urls(A.ff), ["https://customer.example/", "https://jira.example/"], "nothing went on the machine that keeps it");
+  assert.equal(B.ff.store.essentials.length, 2, "nor on the other: it is only hidden there");
+  const r = await report(B.x);
+  const elvia = r.spaces.find(s => s.name === "Elvia");
+  assert.deepEqual([elvia.hidden, elvia.keptBy], [true, "Elvia Mac"], "hidden, and the page says why");
+  assert.deepEqual(inSpace(B.ff, B.w, c(5)), []);
+  await keep(B.x, c(5)); // only the machine that keeps it can share it
+  assert.equal((await report(B.x)).spaces.find(s => s.name === "Elvia").keptHere, false);
+  // More in it stays on its machine.
+  await pin(A.x, A.ff, A.w.id, "https://customer2.example/", c(2));
+  await syncAround(server, machines);
+  assert.ok(!JSON.stringify(B.ff.syncArea).includes("customer2.example"));
+  // A machine that joins later without that space does not get it made.
+  const C = machine({ 3: "Work" });
+  C.x = await boot(C.ff);
+  await turnOn(C.x);
+  await syncAround(server, [...machines, C]);
+  assert.ok(!containerNamed(C.ff, "Elvia"), "no container for it there");
+  assert.deepEqual(urls(C.ff), ["https://jira.example/"]);
+  // Shared again: it all goes across, and shows again.
+  await keep(A.x, c(2), false);
+  await syncAround(server, [...machines, C]);
+  assert.deepEqual(urls(B.ff), ["https://customer.example/", "https://customer2.example/", "https://jira.example/"]);
+  assert.equal((await report(B.x)).spaces.find(s => s.name === "Elvia").hidden, false);
+  assert.ok(containerNamed(C.ff, "Elvia"), "and is made where it was not");
+  assert.deepEqual([...A.x.errors, ...B.x.errors, ...C.x.errors], []);
+  C.x.kill();
+  end();
+});
+
+test("the machines say who they are and when they were last seen, without starting rounds; turned off, one leaves the list", async () => {
+  const { A, B, server, machines, end } = await pair();
+  await x_name(A.x, "Elvia Mac");
+  await turnOn(A.x);
+  await turnOn(B.x);
+  await x_name(B.x, "mac-1");
+  await syncAround(server, machines);
+  const r = await report(A.x);
+  assert.deepEqual(plain(r.machines.map(m => [m.name, m.here])), [["Elvia Mac", true], ["mac-1", false]]);
+  assert.ok(Date.now() - r.machines[1].at < 60000);
+  assert.equal(r.me.name, "Elvia Mac");
+  // Nothing answers a machine's word: no round, and no write.
+  await x_name(B.x, "Studio");
+  await settled(B.x);
+  firefoxSyncNow(B.ff, server);
+  const jobs = A.x.js("work.jobs"), writes = A.ff.syncWrites;
+  firefoxSyncNow(A.ff, server);
+  await wait(ROUND);
+  assert.equal(A.x.js("work.jobs"), jobs);
+  assert.equal(A.ff.syncWrites, writes);
+  assert.equal((await report(A.x)).machines[1].name, "Studio");
+  await B.x.send({ type: "sync:turn", on: false }, SETTINGS);
+  await syncAround(server, machines, 2);
+  assert.deepEqual(plain((await report(A.x)).machines.map(m => m.name)), ["Elvia Mac"]);
+  end();
+});
+
+test("a machine's name can be declared in its setup, which wins", async () => {
+  const { ff } = machine({ 1: "Work" });
+  ff.managed.machineName = "Computas Mac";
+  const x = await boot(ff);
+  await x_name(x, "Something else");
+  assert.deepEqual(plain((await report(x)).me), { name: "Computas Mac", named: true, declared: true });
+  x.kill();
+});
+
 // --- Hiding a space ------------------------------------------------------------------
 async function withTabs() {
   const { ff, w } = machine({ 1: "Work", 2: "Client", 3: "Private" });

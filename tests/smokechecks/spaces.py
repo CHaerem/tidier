@@ -214,12 +214,18 @@ def alone_sync_hide(m):
       limits.items = await fits(small);
       limits.itemsOver = await fits({"limit-one-more": 1});
       await sync.clear();
+      // This machine has a setup and nothing has come from another: it asks which to keep.
       tick.click();
+      for (let i = 0; i < 50 && doc.getElementById("sync-choice").hidden; i++) await wait(100);
+      const choice = {shown: !doc.getElementById("sync-choice").hidden, text: doc.getElementById("sync-choice").textContent, written: Object.keys(await sync.get(null)).length};
+      doc.getElementById("sync-together").click();
       for (let i = 0; i < 100 && !/KB of/.test(doc.getElementById("sync-state").textContent); i++) await wait(100);
-      return {before, limits, state: doc.getElementById("sync-state").textContent, items: JSON.parse(JSON.stringify(await sync.get(null))), bytes: await sync.getBytesInUse(null)};""")
+      return {before, limits, choice, state: doc.getElementById("sync-state").textContent, items: JSON.parse(JSON.stringify(await sync.get(null))), bytes: await sync.getBytesInUse(null)};""")
     check("sync is off by default, on the settings page, with nothing written", r["before"] == {"shown": True, "on": False, "items": 0}, str(r["before"]))
     check("Firefox's limits are what Tidier counts on: 8192 per item, 102400 in all, 512 items",
           r["limits"] == {"item": True, "itemOver": False, "total": True, "totalOver": False, "items": True, "itemsOver": False}, str(r["limits"]))
+    check("turned on with a setup here, it asks first, and writes nothing until asked",
+          r["choice"]["shown"] and "Nothing has come from your other machines yet" in r["choice"]["text"] and r["choice"]["written"] == 0, str(r["choice"]))
     text = json.dumps(r["items"])
     check("turned on, the page says how much is used", "KB of the 100 KB" in r["state"] and r["bytes"] > 0, r["state"])
     check("essentials, folders and saved tabs go into storage.sync, with no container id and no icon",

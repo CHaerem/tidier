@@ -7,17 +7,23 @@
 // Which spaces are hidden is this machine's own and never syncs: hiddenSpaces in the
 // extension's storage holds container ids (settings page), and hiddenSpaces in managed
 // storage holds names, since ids differ per profile and a file written for a machine can
-// only know the name. The whole set is in memory, so tab sync can ask without waiting.
+// only know the name. A space another machine keeps to itself is hidden too, while sync is
+// on (spacesKeptElsewhere, written by sync.js). The whole set is in memory, so tab sync can
+// ask without waiting.
 
 const hiddenSpaceIds = new Set();
 const hiddenSpacesDeclared = new Set(); // those of them declared for this machine, which only that file can change
+const hiddenSpacesKeptElsewhere = new Set(); // those of them another machine keeps to itself, which only that machine can share
+const KEPT_ELSEWHERE_KEY = "spacesKeptElsewhere";
 const isHiddenSpace = id => hiddenSpaceIds.has(id);
 const HIDDEN_KEY = "hiddenSpaces";
 
 async function readHiddenSpaces() {
   const declared = (await browser.storage.managed.get(HIDDEN_KEY).catch(() => ({})))[HIDDEN_KEY];
-  let stored = (await browser.storage.local.get(HIDDEN_KEY))[HIDDEN_KEY];
+  const local = await browser.storage.local.get([HIDDEN_KEY, KEPT_ELSEWHERE_KEY]);
+  let stored = local[HIDDEN_KEY];
   if (!Array.isArray(stored)) stored = [];
+  const elsewhere = new Set(Array.isArray(local[KEPT_ELSEWHERE_KEY]) ? local[KEPT_ELSEWHERE_KEY] : []);
   const spaces = await containerSpaces();
   if (!spaces.length) return; // Firefox did not say (containers turned off): that is no reason to show anything
   const named = spaces.filter(s => Array.isArray(declared) && declared.includes(s.name)).map(s => s.id);
@@ -29,14 +35,16 @@ async function readHiddenSpaces() {
     stored = [...new Set([...stored, ...renamed])];
     await browser.storage.local.set({ [HIDDEN_KEY]: stored });
   }
-  const hidden = [...new Set([...named, ...spaces.filter(s => stored.includes(s.id)).map(s => s.id)])];
+  const hidden = [...new Set([...named, ...spaces.filter(s => stored.includes(s.id) || elsewhere.has(s.id)).map(s => s.id)])];
   // A window must have a space to show.
   if (hidden.length >= spaces.length) hidden.splice(hidden.indexOf(spaces[0].id), 1);
   // In one go, with nothing awaited: tab sync may ask at any moment.
   hiddenSpaceIds.clear();
   hiddenSpacesDeclared.clear();
+  hiddenSpacesKeptElsewhere.clear();
   hidden.forEach(id => hiddenSpaceIds.add(id));
   named.forEach(id => { if (hiddenSpaceIds.has(id)) hiddenSpacesDeclared.add(id); });
+  elsewhere.forEach(id => { if (hiddenSpaceIds.has(id)) hiddenSpacesKeptElsewhere.add(id); });
 }
 
 // Read again, and do what follows from it: a space's name is what can declare it hidden, so a

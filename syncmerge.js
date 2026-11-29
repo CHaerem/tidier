@@ -29,6 +29,12 @@
 // can come late or be emptied, so only an explicit tombstone removes a thing.
 //
 // An order is one value per scope, newest wins: order is what you last arranged.
+//
+// A space can be kept on one machine only (a workplace's, with its customers' addresses in
+// its pages): order["k:" + sid] is then [the machine's id], and nothing that is in it goes
+// into the shared document, from any machine (syncLeaveOut). Only that machine writes it,
+// and it writes [] when it shares the space again; the other machines hide the space. It is
+// an order and not a field of the space, so that a rename elsewhere cannot take it away.
 
 const SYNC_KINDS = ["spaces", "essentials", "folders", "saved", "rules"];
 const SYNC_NO_SPACE = "0"; // tabs in no container: "firefox-default" is the same everywhere, so it needs no space
@@ -232,6 +238,8 @@ function noteLocalChanges(doc, here, seen, stamp, isHere = () => true) {
   }
   for (const [scope, list] of Object.entries(here.order)) {
     const sig = JSON.stringify(list), old = syncOwn(out.order, scope);
+    // (Whether a space is kept here is this machine's to say, also in a first merge: see syncLeaveOut.)
+    if (!seen && scope.startsWith(SYNC_KEPT)) { if (!old || JSON.stringify(old.list) !== sig) out.order[scope] = { list, at: stamp() }; continue; }
     if (!seen) { if (!old) out.order[scope] = { list, at: 1 }; continue; }
     // An order that was not here to see last time (a folder's tabs while its space was hidden
     // or no window was open) is how a window happened to be filled, not what you arranged: it
@@ -373,4 +381,74 @@ function docFromItems(items) {
     for (const row of rows) addSyncRow(doc, group, row);
   }
   return doc;
+}
+
+// --- A space kept on one machine ------------------------------------------------------
+const SYNC_KEPT = "k:"; // + sid, in doc.order
+// Which machine keeps each such space: { [sid]: machine id }.
+function syncKeptBy(doc) {
+  const kept = {};
+  for (const [scope, o] of Object.entries(doc?.order || {})) {
+    if (scope.startsWith(SYNC_KEPT) && typeof o?.list?.[0] === "string") kept[scope.slice(SYNC_KEPT.length)] = o.list[0];
+  }
+  return kept;
+}
+// The newest word on it, from any number of documents (what came and what was agreed).
+function syncKeptByNewest(...docs) {
+  const order = {};
+  for (const d of docs) {
+    for (const [scope, o] of Object.entries(d?.order || {})) if (scope.startsWith(SYNC_KEPT)) order[scope] = newerVersion(order[scope], o);
+  }
+  return syncKeptBy({ order });
+}
+
+// A document without what is in these spaces (sids): their essentials, folders, saved tabs,
+// rules and orders, deletions too, so that none of it is written or applied anywhere. The
+// space itself stays, with its name: the other machines must know it is kept elsewhere.
+function syncLeaveOut(doc, out) {
+  if (!out.size) return doc;
+  const res = copySyncDoc(doc);
+  const ruleOut = item => out.has(item.space);
+  for (const kind of ["essentials", "folders", "saved", "rules"]) {
+    for (const [id, item] of Object.entries(res[kind])) {
+      // (A deleted rule has no space: it is about the address, wherever it pointed.)
+      if (kind === "rules" ? !item.gone && ruleOut(item) : out.has(item.space)) delete res[kind][id];
+    }
+  }
+  for (const scope of Object.keys(res.order)) {
+    const space = /^[ef]:/.test(scope) ? scope.slice(2) : scope.startsWith("s:") ? syncOwn(doc.folders, scope.slice(2))?.space : null;
+    if (space !== null && space !== undefined && out.has(space)) delete res.order[scope];
+  }
+  return res;
+}
+
+// --- Using the setup of the other machines --------------------------------------------
+// Whether a document holds a setup: anything at all besides spaces, which every Firefox
+// starts with.
+const syncHasSetup = doc => ["essentials", "folders", "saved", "rules"].some(kind => Object.values(doc?.[kind] || {}).some(item => !item.gone));
+
+// What this machine says in the round that makes it like the others (a choice on the settings
+// page, sync.js), in place of noteLocalChanges: everything they do not have is removed here,
+// as of the oldest moment there is, and nothing here is newer than what they have, so theirs
+// wins wherever both have a thing. Its spaces are said only so that a space kept here alone
+// is known (its order, "k:", is stamped like any change). syncDropPassing takes the
+// removals out again once they are applied: the others never had those things.
+function syncTakeTheirs(here, remote, stamp) {
+  const out = emptySyncDoc();
+  for (const kind of ["essentials", "folders", "saved", "rules"]) {
+    for (const [id, item] of Object.entries(here[kind])) {
+      if (syncOwn(remote[kind], id) === undefined) out[kind][id] = { ...syncTombstone(kind, item, 0) };
+    }
+  }
+  for (const [sid, s] of Object.entries(here.spaces)) out.spaces[sid] = { ...s, at: 0 };
+  for (const [scope, list] of Object.entries(here.order)) {
+    if (scope.startsWith(SYNC_KEPT)) out.order[scope] = { list, at: stamp() };
+  }
+  return out;
+}
+// (A removal of the oldest moment is only ever one of syncTakeTheirs.)
+function syncDropPassing(doc) {
+  const res = copySyncDoc(doc);
+  for (const kind of SYNC_KINDS) for (const [id, item] of Object.entries(res[kind])) if (item.gone && syncStamp(item) === 0) delete res[kind][id];
+  return res;
 }

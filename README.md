@@ -603,7 +603,15 @@ trackpad; how it feels under real fingers is still to be tried (PLAN.md, part C)
 
 `sync.js`, `syncmerge.js`, `syncprefs.js`, `hiddenspaces.js`.
 
-**Sync** is off until you tick it on the settings page. Essentials, folders, saved tabs,
+**Sync** is off until you tick it on the settings page, under Your machines. A machine that
+already has a setup of its own (essentials, folders, saved tabs or rules) then asks which to
+keep, with what each has in counts: **Use the setup from my other machines** makes this one
+like them (what only it has is removed here, a page you have open stays open, and a space
+only it has stays, hidden and not shared), or **Put the two together**. With nothing come
+from another machine yet, the first becomes **Wait for the setup from my other machines**:
+nothing goes from this machine until their setup has come. Either way a copy is taken
+first, and taking it in brings back what was removed. A machine with nothing of its own is
+not asked. Essentials, folders, saved tabs,
 short names, rules, and spaces with their names, colours, icons and order then go into
 Firefox Sync's storage for add-ons. So does what you have chosen (`syncprefs.js`): the
 colour chosen for a space, and the settings that are about how Tidier behaves and not
@@ -625,9 +633,23 @@ settings, or set `services.sync.engine.extension-storage.force`, which carries o
 It is checked in one test Firefox; real Firefox Sync between two machines is not tried yet.
 Removing a space on one machine does not remove it from the others.
 
+**Your machines.** Each machine that syncs says who it is in an item of its own: its name
+(chosen on the settings page, or declared for the machine in managed storage as
+`"machineName"`, which wins), and when it last took part, at most once an hour. The settings
+page lists them, with when each was last seen. Nothing on another machine answers that
+item, so it starts no work there.
+
+**A space not shared** (the Shared tick beside it under Your machines) stays on this machine:
+none of its essentials, folders, saved tabs, rules, colour or live folders go into Firefox
+Sync, and what was there of it leaves, without being deleted anywhere. Its name goes, with
+which machine keeps it, so the other machines hide a space of that name and make none; only
+the machine that keeps it can share it again. That is for a workplace's space whose pages
+hold its customers' addresses: tick it off on the workplace's Mac.
+
 **A hidden space** leaves the bar and every window on this machine, and ⌃1/2/3 skip it.
 Nothing is deleted: showing it again brings everything back, unloaded. A rule for it opens
-the tab in the space you are in and says so. Hide one on the settings page, or declare it
+the tab in the space you are in and says so. Hide one on the settings page (Shown on this
+machine, under Your machines, which also says why one is hidden that it cannot show), or declare it
 for a machine by name in Tidier's managed storage:
 `"data": { "hiddenSpaces": ["Name of the space"] }`. Firefox reads
 that file once each time Tidier starts, so a change there needs a restart of Firefox.
