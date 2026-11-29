@@ -13,8 +13,8 @@ function drawSyncState(r) {
   state.className = r.problem ? "notice" : "hint";
   // Tidier cannot see whether this Firefox is signed in: what it needs is said with what is used.
   state.textContent = r.problem ? `Stopped: ${r.problem}`
-    : r.waiting ? "Waiting for the setup from your other machines. Firefox Sync brings it some minutes after one of them has this turned on; until it has come, nothing goes from here."
-    : `${syncKB(r.bytes)} KB of the ${syncKB(r.limit)} KB Firefox Sync allows is used. It reaches your other machines while this Firefox is signed in to Firefox Sync with Add-ons on.`;
+    : r.waiting ? "Waiting for the setup from your other machines. Nothing goes from here until it has come."
+    : `${syncKB(r.bytes)} KB of ${syncKB(r.limit)} KB in use.`;
   // What does not fit is said plainly: it is here, and not on your other machines.
   left.hidden = !r.left.length;
   if (r.left.length) {
@@ -71,13 +71,13 @@ async function askHowToStart() {
     el("h3", { textContent: "Your other machines already have a setup" }),
     el("p", { textContent: `On your other machines${from}: ${setupInWords(a.there)}.` }),
     el("p", { textContent: `Here: ${setupInWords(a.here)}.` }),
-    syncWay("sync-theirs", "Use the setup from my other machines", "This machine becomes like them. What only this machine has is taken away here (a page you have open stays open), and a space only this machine has stays here, hidden and kept out of sync. Taking in the copy made first brings it all back.", "theirs"),
-    syncWay("sync-together", "Put the two together", "Each machine keeps what it has and gets what the other has. Where both have changed the same thing, the newest change wins.", "together"),
+    syncWay("sync-theirs", "Use the setup from my other machines", "This machine becomes like them. A copy of what is here is made first.", "theirs"),
+    syncWay("sync-together", "Put the two together", "Each keeps what it has and gets the other's.", "together"),
   ] : [
     el("h3", { textContent: "Nothing has come from your other machines yet" }),
-    el("p", { textContent: `Here: ${setupInWords(a.here)}. If one of your other machines already has this turned on, Firefox Sync brings its setup some minutes after this Firefox has signed in.` }),
-    syncWay("sync-theirs", "Wait for the setup from my other machines", "Nothing goes from here until it has come. Then this machine becomes like them, after a copy is made.", "theirs"),
-    syncWay("sync-together", "Start with what is here", "Your other machines get this machine's setup, put together with their own, when they turn this on.", "together"),
+    el("p", { textContent: `Here: ${setupInWords(a.here)}. Firefox Sync can take some minutes to bring theirs.` }),
+    syncWay("sync-theirs", "Wait for the setup from my other machines", "Then this machine becomes like them. A copy of what is here is made first.", "theirs"),
+    syncWay("sync-together", "Start with what is here", "Your other machines get it when they turn this on.", "together"),
   ];
   $("sync-choice").replaceChildren(...parts, cancel);
   $("sync-choice").hidden = false;
@@ -96,7 +96,7 @@ function drawMachines(r) {
     el("h3", { textContent: "Machines" }),
     el("label", { className: "line" }, el("span", { textContent: "This machine is called" }), name),
     ...(others.length ? others.map(m => el("p", { className: "line", textContent: `${m.name}: last seen ${syncAgo(m.at)}` }))
-      : [el("p", { className: "hint", textContent: "No other machine has this turned on yet, or Firefox Sync has not brought word of it." })]),
+      : [el("p", { className: "hint", textContent: "No other machine yet." })]),
   );
 }
 
@@ -125,10 +125,9 @@ function drawSpacesHere(r) {
     return el("div", { className: "space-here" }, shown, el("label", { className: "shared" }, share));
   });
   box.replaceChildren(
-    el("div", { className: "space-here heads" }, el("h3", { textContent: "Shown on this machine" }), ...(r.on ? [el("h3", { className: "shared", textContent: "Shared" })] : [])),
+    el("div", { className: "space-here heads" }, el("h3", { textContent: "Shown here" }), ...(r.on ? [el("h3", { className: "shared", textContent: "Shared" })] : [])),
     ...rows,
-    el("p", { className: "hint", textContent: "A space that is not shown here gets no tabs and is not on the bar. Nothing in it is deleted." }),
-    ...(r.on ? [el("p", { className: "hint", textContent: "Nothing in a space that is not shared goes to your other machines: not its essentials, folders, saved tabs or rules. Only its name goes, so that they hide it too." })] : []),
+    el("p", { className: "hint", textContent: r.on ? "A space not shown gets no tabs here. Nothing in a space not shared goes to your other machines, and they hide it." : "A space not shown gets no tabs here. Nothing in it is deleted." }),
   );
 }
 

@@ -201,7 +201,8 @@ def alone_bridge(m):
       s.dispatchEvent(new page.Event("change", {bubbles: true})); await wait(600); return doc.querySelectorAll("#bridge-spaces select").length;""", space, mode)
     open_as = lambda mode: open_space(f"firefox-container-{mine['context']}", mode)
     check("the settings page lists the other spaces", open_as("read") >= 3 - 1)
-    r = ext_page(m, "/settings/settings.html", """const s = doc.querySelector(`#bridge-spaces select[data-space="${args[0]}"]`); s.focus(); s.dispatchEvent(new page.Event("change", {bubbles: true})); await wait(300);
+    r = ext_page(m, "/settings/settings.html", """doc.getElementById("claude-section").open = true; // (folded under Other settings until opened: nothing in it can have the keyboard)
+      const s = doc.querySelector(`#bridge-spaces select[data-space="${args[0]}"]`); s.focus(); s.dispatchEvent(new page.Event("change", {bubbles: true})); await wait(300);
       return doc.activeElement?.dataset?.space ?? null;""", f"firefox-container-{mine['context']}")
     check("choosing for a space keeps the keyboard on its list", r == f"firefox-container-{mine['context']}", str(r))
     text, is_error, _ = client.call("read_page", tab=other_tab)
@@ -416,6 +417,7 @@ def alone_settings(m):
     r = ext_page(m, "/settings/settings.html?typing", """await wait(800);
       const inputs = () => [...doc.querySelectorAll("#rules .line input")], click = (e, detail) => e.dispatchEvent(new page.MouseEvent("click", page.JSON.parse(JSON.stringify({detail, bubbles: true}))));
       const type = (input, text) => { input.value = text; input.dispatchEvent(new page.Event("change")); };
+      doc.getElementById("rules-section").open = true; // (folded under Other settings until opened)
       doc.getElementById("add-rule").click();
       const focused = doc.activeElement === inputs().at(-1);
       type(inputs().at(-1), "smoke-a.example");
@@ -560,7 +562,7 @@ def choose_file(m, input_id, contents):
         with open(path, "w") as out:
             out.write(contents if isinstance(contents, str) else json.dumps(contents))
         into_page(m, "/settings/settings.html")  # not through every tab: that loads each unloaded one
-        m.cmd("WebDriver:ExecuteScript", {"script": f'document.getElementById("{result}").textContent = ""; document.getElementById("merge").hidden = true;'})
+        m.cmd("WebDriver:ExecuteScript", {"script": f'document.getElementById("{result}").textContent = ""; document.getElementById("merge").hidden = true; document.getElementById("copies-section").open = true;'})  # (folded under Other settings until opened)
         found = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": "#" + input_id})
         m.cmd("WebDriver:ElementSendKeys", {"id": next(iter(found.values())), "text": path})
         # The file must still be there while the page reads it.

@@ -26,7 +26,7 @@ const bridgeSpacesBox = bridgeEl("div", { id: "bridge-spaces" });
 const bridgeLogBox = bridgeEl("ol", { id: "bridge-log" });
 
 bridgeBox.append(
-  bridgeEl("h2", { textContent: "Claude and other agents" }),
+  bridgeEl("summary", { textContent: "Claude and other agents" }),
   bridgeEl("label", { className: "line" }, copySwitch, "Copy for Claude"),
   bridgeEl("p", { className: "hint", textContent: "A tab's menu and the command bar get Copy page for Claude, as clean text, and Ask Claude about this page. Nothing is sent anywhere: you paste it." }),
   bridgeEl("label", { className: "line" }, bridgeSwitch, "Let agents work in this browser"),

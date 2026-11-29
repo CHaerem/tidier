@@ -14,11 +14,24 @@ section { margin-bottom: 36px; }
 p { margin: 0 0 10px; color: var(--muted); }
 p:empty { display: none; }
 section > :last-child, section > :has(+ p:empty:last-child) { margin-bottom: 0; }
+/* What is not needed every day: a line each, under More, opened where you click it. The
+ * line is the subject's name with a chevron, and lights as a button does. */
+.more-head { margin: 8px 0 6px; color: var(--muted); }
+details.folded { display: block; }
+/* (A block with the chevron set at its end: a summary laid out as flex is squeezed by Firefox.) */
+details.folded > summary { display: block; position: relative; margin: 0 -10px; padding: 7px 34px 7px 10px; border-radius: var(--radius); list-style: none; cursor: default; color: var(--text); font-weight: 500; }
+details.folded > summary::-webkit-details-marker { display: none; }
+details.folded > summary::after { content: ""; position: absolute; right: 14px; top: 13px; width: 7px; height: 7px; border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
+details.folded[open] > summary::after { top: 11px; transform: rotate(45deg); }
+details.folded > summary:hover { background: var(--tile); }
+details.folded[open] { padding-bottom: 20px; }
+details.folded[open] > summary { margin-bottom: 6px; }
+details.folded > button { margin: 0 2px 8px 0; }
 ul, ol { margin: 0 0 12px; padding-left: 18px; color: var(--muted); }
 li { margin-bottom: 4px; }
 li:has(button) { margin-top: 10px; list-style-position: outside; }
 label { color: var(--muted); }
-#version { margin: 0; font-size: var(--size-small); color: var(--faint); }
+#version { margin: 28px 0 0; font-size: var(--size-small); color: var(--faint); }
 code { padding: 1px 4px; border-radius: var(--radius-sm); background: var(--tile); font: 12px ui-monospace, Menlo, monospace; color: var(--text); }
 /* Something you should know: a live folder that stopped, a copy not made. Warm, so it is
  * found among the soft fills; what Tidier only tells you (.info) is a plain one. */
