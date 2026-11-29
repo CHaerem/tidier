@@ -26,14 +26,19 @@
   <!-- What is used every day, open; the rest folded under More, a line each until opened. -->
   <section>
     <h2>Spaces</h2>
-    <div id="spaces"></div>
-    <div class="line after-spaces">
-      <button id="new-space" hidden>New space</button>
-      <button id="allow-hiding" hidden>Let Tidier hide the other spaces' tabs</button>
-    </div>
-    <div id="isolation-ask" hidden>
-      <p class="hint">Without it, a page's first request can go out in the wrong space.</p>
-      <button id="allow-isolation">Let Tidier stop pages loading in the wrong space</button>
+    <div class="with-mini">
+      <div>
+        <div id="spaces"></div>
+        <div class="line after-spaces">
+          <button id="new-space" hidden>New space</button>
+          <button id="allow-hiding" hidden>Let Tidier hide the other spaces' tabs</button>
+        </div>
+        <div id="isolation-ask" hidden>
+          <p class="hint">Without it, a page's first request can go out in the wrong space.</p>
+          <button id="allow-isolation">Let Tidier stop pages loading in the wrong space</button>
+        </div>
+      </div>
+      <div id="space-mini" aria-hidden="true"></div>
     </div>
   </section>
 
@@ -52,7 +57,8 @@
     <h2>Tabs</h2>
     <label class="line">Close tabs not used for <input type="number" id="archive-hours" min="0" max="8760" step="1" required> <span class="nowrap">hours (0: never)</span></label>
     <label class="line">Unload tabs not used for <input type="number" id="unload-hours" min="0" max="8760" step="0.25" required> <span class="nowrap">hours (0: never)</span></label>
-    <p class="hint">Essentials, tabs in folders and tabs playing sound stay. A closed tab is in its space's archive; an unloaded one loads again when you select it.</p>
+    <div id="tabs-mini" aria-hidden="true"></div>
+    <p class="hint">Essentials, tabs in folders and tabs playing sound are never closed. An unloaded tab loads again when you select it.</p>
   </section>
 
   <h2 class="more-head">Other settings</h2>
@@ -130,6 +136,7 @@
   <script src="../rulematch.js"></script>
   <script src="spaces.js"></script>
   <script src="settings.js"></script>
+  <script src="miniatures.js"></script>
   <script src="littlewindow.js"></script>
   <script src="fullscreen.js"></script>
   <script src="livefolders.js"></script>

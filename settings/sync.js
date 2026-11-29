@@ -116,13 +116,17 @@ function drawSpacesHere(r) {
     else {
       const last = !s.hidden && showing < 2; // a window needs a space to show
       const tick = el("input", { type: "checkbox", checked: !s.hidden, disabled: last, title: last ? "A window needs a space to show" : "" });
-      tick.onchange = async () => drawSync(await syncTell({ type: "sync:hide", space: s.id, hidden: !tick.checked }));
+      tick.onchange = async () => { drawSync(await syncTell({ type: "sync:hide", space: s.id, hidden: !tick.checked })); refresh(); }; // (refresh: the bar's order, settings.js)
       shown = el("label", { className: "line" }, tick, dot, el("span", { className: "label-text", textContent: last ? `${s.name} (a window needs one space to show)` : s.name }));
     }
-    if (!r.on) return shown;
-    const share = el("input", { type: "checkbox", checked: !s.keptHere && !s.keptBy, disabled: !!s.keptBy, ariaLabel: `Share ${s.name} with my other machines` });
-    share.onchange = async () => drawSync(await syncTell({ type: "sync:keep", space: s.id, keep: !share.checked }));
-    return el("div", { className: "space-here" }, shown, el("label", { className: "shared" }, share));
+    let row = shown;
+    if (r.on) {
+      const share = el("input", { type: "checkbox", checked: !s.keptHere && !s.keptBy, disabled: !!s.keptBy, ariaLabel: `Share ${s.name} with my other machines` });
+      share.onchange = async () => drawSync(await syncTell({ type: "sync:keep", space: s.id, keep: !share.checked }));
+      row = el("div", { className: "space-here" }, shown, el("label", { className: "shared" }, share));
+    }
+    row.dataset.miniSpace = s.id; // the sidebar in miniature shows the space you point at (miniatures.js)
+    return row;
   });
   box.replaceChildren(
     el("div", { className: "space-here heads" }, el("h3", { textContent: "Shown here" }), ...(r.on ? [el("h3", { className: "shared", textContent: "Shared" })] : [])),

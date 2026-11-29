@@ -1160,7 +1160,11 @@ SETTINGS_IN_FULL = """
     line.append(box, name);
   }
   $("merge-result").textContent = "Took in 7 essentials, 3 folders and 12 saved tabs. Nothing here was removed.";
-  document.querySelectorAll("details.folded").forEach(d => { d.open = true; }); // everything under More, opened
+  document.querySelectorAll("details.folded").forEach(d => { d.open = true; }); // everything under Other settings, opened
+  // The miniatures: the sidebar as the second space has it, pointed at in the list, and a tab
+  // that is unloaded before it is closed (typed, not saved).
+  document.querySelectorAll("#spaces .space-card")[1]?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+  $("unload-hours").value = 3; $("unload-hours").dispatchEvent(new Event("input"));
   if ($("keys-extra").hidden) $("keys-more").click(); // the commands with no key, shown
   // Sync as it is with two other machines, one of which keeps a space to itself, and the question
   // turning it on asks, with a setup from another machine (made up, in this Firefox's own storage.sync).
