@@ -648,8 +648,8 @@ hold its customers' addresses: tick it off on the workplace's Mac.
 
 **A hidden space** leaves the bar and every window on this machine, and ⌃1/2/3 skip it.
 Nothing is deleted: showing it again brings everything back, unloaded. A rule for it opens
-the tab in the space you are in and says so. Hide one on the settings page (Shown on this
-machine, under Your machines, which also says why one is hidden that it cannot show), or declare it
+the tab in the space you are in and says so. Hide one on the settings page (Shown here,
+under Your machines, which also says why one is hidden that it cannot show), or declare it
 for a machine by name in Tidier's managed storage:
 `"data": { "hiddenSpaces": ["Name of the space"] }`. Firefox reads
 that file once each time Tidier starts, so a change there needs a restart of Firefox.

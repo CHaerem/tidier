@@ -206,6 +206,7 @@ def alone_shortcuts(m):
         which Tidier's own keys are listening to as well."""
         m.js(H + """const w = main(); w.focus(); w.gBrowser.selectedTab = w.gBrowser.tabs.find(t => url(t).includes("/settings/settings.html")); await wait(500); w.gBrowser.selectedBrowser.focus(); await wait(200); return 1;""")
         in_settings()
+        m.cmd("WebDriver:ExecuteScript", {"script": """document.getElementById("keys-section").open = true; return 1;""", "args": []})  # (folded under More until opened)
         button = m.cmd("WebDriver:FindElement", {"using": "css selector", "value": f'[data-command="{command}"]'})
         m.cmd("WebDriver:ElementClick", {"id": list(button.values())[0] if isinstance(button, dict) else button})
         m.chrome()
