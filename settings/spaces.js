@@ -33,6 +33,7 @@ async function drawSpaces(force) {
   const focused = document.activeElement?.closest?.("[data-color], [data-icon]");
   const again = focused && { space: focused.closest("[data-space]")?.dataset.space, color: focused.dataset.color, icon: focused.dataset.icon };
   $("spaces").replaceChildren(...inBarOrder(isolated.spaces).map(spaceCard));
+  globalThis.drawSpaceMini?.(isolated.spaces); // miniatures.js
   // A colour or an icon chosen: the keyboard stays on it, rather than going back to the top.
   if (again?.space) $("spaces").querySelector(`[data-space="${again.space}"] ${again.color ? `[data-color="${again.color}"]` : `[data-icon="${again.icon}"]`}`)?.focus();
 }
