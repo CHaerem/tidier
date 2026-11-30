@@ -360,14 +360,22 @@ const BAR_COMMANDS = [
   // Enter does with what you typed (`confirm`, # for the text; `empty` with nothing typed).
   { name: "new-folder", label: "New folder", ask: ctx => ({ placeholder: "Name of the new folder", heading: `New folder in ${barSpaceName(ctx)}`, confirm: "Create “#”", empty: "Create “New folder”" }),
     run: (ctx, name) => createFolder(name || "New folder", ctx.space) },
-  { name: "reopen-closed", label: "Reopen closed tab", when: ctx => ctx.closed.length > 0,
+  { name: "reopen-closed", label: "Reopen closed tab", when: ctx => ctx.closed.length > 0, suggest: ctx => Date.now() - (ctx.closed[0]?.lastModified ?? 0) < BAR_JUST_NOW_MS,
     run: ctx => barReopenClosed(ctx, barClosedItems(ctx)[0]) },
+  { name: "new-space", label: "New space", ask: () => ({ placeholder: "Name of the new space", heading: "New space", confirm: "Create “#”", empty: "Create “New space”" }),
+    run: async (ctx, name) => switchSpace(ctx.windowId, (await newSpace(name)).cookieStoreId) }, // isolation.js
+  { name: "rename-space", label: ctx => `Rename ${barSpaceName(ctx)}`, when: ctx => barOwnSpace(ctx),
+    ask: ctx => ({ placeholder: "Name of the space", value: barSpaceName(ctx), heading: `Rename ${barSpaceName(ctx)}`, confirm: "Call it “#”" }),
+    run: (ctx, name) => name && browser.contextualIdentities.update(ctx.space, { name }) },
+  // (Hidden on this machine only, as on the settings page: hiddenspaces.js. A window needs one to show.)
+  { name: "hide-space", label: ctx => `Hide ${barSpaceName(ctx)} on this machine`, when: ctx => barOwnSpace(ctx) && ctx.spaces.length > 1,
+    run: ctx => setSpaceHidden(ctx.space, true) },
   { name: "go-to-space", each: ctx => ctx.spaces.filter(s => s.id !== ctx.space).map(s => ({ label: `Go to ${s.name}`, value: s.id, space: s.id })),
     run: (ctx, space) => switchSpace(ctx.windowId, space) },
   { name: "clear-today", label: "Clear today's tabs", careful: true, run: ctx => clearSpace(ctx.windowId, ctx.space) },
   // While the sidebar's quiet line offers Undo, here too, for the same note (quiet.js). Not
   // in the queue: Undo puts itself there.
-  { name: "undo", each: ctx => { const note = quietNotes.get(ctx.windowId); return note?.undo ? [{ label: `Undo: ${note.text}`, value: String(note.id) }] : []; }, free: true,
+  { name: "undo", each: ctx => { const note = quietNotes.get(ctx.windowId); return note?.undo ? [{ label: `Undo: ${note.text}`, value: String(note.id) }] : []; }, free: true, suggest: () => true,
     run: (ctx, id) => undoNote(ctx.windowId, Number(id)) },
   { name: "copy-url", label: ctx => barCount(ctx, "Copy address", "Copy # addresses"), when: ctx => ctx.addresses.length > 0,
     run: async ctx => { // and says so, as ⇧⌘C does (copyUrl, shortcuts.js)
@@ -383,6 +391,17 @@ const BAR_COMMANDS = [
   { name: "rename-folder", label: "Rename this folder", when: ctx => barOnlyThisTab(ctx) && !!barOwnFolderOf(ctx),
     ask: ctx => ({ placeholder: "Name of the folder", value: barOwnFolderOf(ctx).name, heading: `Rename the folder “${barShort(barOwnFolderOf(ctx).name)}”`, confirm: "Call it “#”" }),
     run: (ctx, name) => renameFolder(barFolderKey(ctx), name) },
+  // The tab's page as it is: what is unloaded or a placeholder has none to reload or mute.
+  { name: "reload-tab", label: ctx => barCount(ctx, "Reload this tab", "Reload # tabs"), when: ctx => barLoaded(ctx).length > 0,
+    run: ctx => Promise.all(barLoaded(ctx).map(t => browser.tabs.reload(t.id))) },
+  // Every part of the page fetched again, past the cache, as ⇧⌘R does: what was cached for it is
+  // replaced. (Firefox lets an extension empty the cache only all at once, for every site.)
+  { name: "hard-reload", label: ctx => barCount(ctx, "Clear cache and reload", "Clear cache and reload # tabs"), when: ctx => barLoaded(ctx).length > 0,
+    run: ctx => Promise.all(barLoaded(ctx).map(t => browser.tabs.reload(t.id, { bypassCache: true }))) },
+  { name: "mute-tab", label: ctx => barCount(ctx, "Mute this tab", "Mute # tabs"), when: ctx => barLoaded(ctx).some(t => t.audible && !t.mutedInfo?.muted),
+    run: ctx => Promise.all(barLoaded(ctx).map(t => browser.tabs.update(t.id, { muted: true }))) },
+  { name: "unmute-tab", label: ctx => barCount(ctx, "Unmute this tab", "Unmute # tabs"), when: ctx => barLoaded(ctx).some(t => t.mutedInfo?.muted),
+    run: ctx => Promise.all(barLoaded(ctx).map(t => browser.tabs.update(t.id, { muted: false }))) },
   // (An empty new tab holds nothing to unload.)
   { name: "unload", label: ctx => barCount(ctx, "Unload this tab", "Unload # tabs"), when: ctx => ctx.picked.some(t => !t.discarded && !isGhostUrl(t.url) && !NEW_TAB_PAGES.has(t.url)), run: barUnload },
   { name: "toggle-essential", label: ctx => ctx.tab.pinned ? "Remove from essentials" : "Make this tab an essential",
@@ -418,7 +437,10 @@ const BAR_COMMANDS = [
       }
     } },
   ...barListCommands(),
-  { name: "settings", label: "Settings", run: () => browser.runtime.openOptionsPage() },
+  { name: "open-settings", label: "Settings", run: () => browser.runtime.openOptionsPage() },
+  // Each part of the settings page, found by typing its name, not listed with nothing typed.
+  { name: "settings-part", each: () => SETTINGS_PARTS.map(([part, label]) => ({ label: `Settings: ${label}`, value: part })), typed: true,
+    run: (ctx, part) => openSettingsAt(ctx.windowId, part) },
 ];
 
 // What the tab menu's More has, and a folder's and a space's menus (listactions.js), each by
@@ -447,13 +469,13 @@ function barListCommands() {
     { name: "move-down", label: ctx => barCount(ctx, "Move down one place", "Move # tabs down one place"), when: along, run: act("step", { by: 1 }) },
     { name: "take-out", label: ctx => barCount(ctx, "Take out of its folder", "Take # tabs out of their folders"), when: inFolders, run: act("takeOut") },
     // A saved tab or an essential off the address kept for it, as its row or tile has it (keptAddress, sidebar-view.js).
-    { name: "back-to-saved", label: ctx => barCount(ctx, "Back to saved address", "# tabs back to saved addresses"), when: ctx => away(ctx).length > 0, run: act("backToSaved") },
+    { name: "back-to-saved", label: ctx => barCount(ctx, "Back to saved address", "# tabs back to saved addresses"), when: ctx => away(ctx).length > 0, suggest: () => true, run: act("backToSaved") },
     { name: "save-here", label: "Save this address", when: ctx => ctx.picked.length === 1 && away(ctx).length > 0, run: act("saveHere") },
     { name: "folder-from-selection", label: ctx => barCount(ctx, "New folder with this tab", "New folder with these # tabs"),
       when: ctx => barMovable(ctx) && ctx.addresses.length === ctx.picked.length && groupsOf(ctx.view, ids(ctx)).every(g => !g.live),
       run: ctx => tabAction(ctx.windowId, { action: "newFolder", tabIds: ids(ctx), space: ctx.space }) },
     { name: "copy-markdown", label: ctx => barCount(ctx, "Copy as Markdown link", "Copy # as Markdown links"), when: ctx => ctx.addresses.length > 0, run: act("copyMarkdown") },
-    { name: "close-duplicates", label: ctx => plural(ctx.doubles.length, "Close 1 duplicate tab", "Close # duplicate tabs"), when: ctx => ctx.doubles.length > 0, run: act("closeDuplicates") },
+    { name: "close-duplicates", label: ctx => plural(ctx.doubles.length, "Close 1 duplicate tab", "Close # duplicate tabs"), when: ctx => ctx.doubles.length > 0, suggest: () => true, run: act("closeDuplicates") },
     { name: "close-others", label: "Close other tabs", when: around("others"), run: act("closeOthers") },
     { name: "close-above", label: "Close tabs above", when: around("above"), run: act("closeAbove") },
     { name: "close-below", label: "Close tabs below", when: around("below"), run: act("closeBelow") },
@@ -476,6 +498,27 @@ function barListCommands() {
     { name: "space-unload-others", label: "Unload the other spaces", when: ctx => ctx.elsewhere > 0, run: ctx => unloadOtherSpaces(ctx.space, ctx.windowId) },
     { name: "folders-fold", label: ctx => (ctx.view.folders.some(f => !f.collapsed) ? "Close all folders" : "Open all folders"), when: ctx => ctx.view.folders.length > 1, run: ctx => toggleAllFolders(ctx.space) },
   ];
+}
+
+// A space of your own, as the space's menu has it: not the tabs with no container, nor the agents'.
+const barOwnSpace = ctx => !!ctx.space && ctx.space !== NO_CONTAINER && ctx.space !== agentSpaceId;
+const barLoaded = ctx => ctx.picked.filter(t => !t.discarded && !isGhostUrl(t.url) && !NEW_TAB_PAGES.has(t.url));
+const BAR_JUST_NOW_MS = 10 * 60e3; // a tab closed this recently is offered back with nothing typed
+
+// The parts of the settings page, by the id it gives each (settings.html, part + "-section").
+const SETTINGS_PARTS = [["spaces", "Spaces"], ["sync", "Your machines"], ["tabs", "Tabs"], ["keys", "Keys"], ["rules", "Rules"],
+  ["live", "Live folders"], ["little", "Links from other apps"], ["fullscreen", "Fullscreen"], ["pictures", "Pictures of pages"],
+  ["copies", "Copies"], ["claude", "Claude and other agents"]];
+// The settings page at that part: the tab that has it, or a new one in the window you are in.
+// Only its # changes, which the page follows without loading again. (Not through
+// openOptionsPage: which tab that brings to the front cannot be asked of it afterwards, and
+// the bar, a window of its own at times, may be what was last in front.)
+async function openSettingsAt(windowId, part) {
+  const page = browser.runtime.getURL("settings/settings.html"), url = `${page}#${part}`;
+  const open = (await browser.tabs.query({})).find(t => t.url?.startsWith(page));
+  if (!open) return browser.tabs.create({ windowId, url, active: true });
+  await browser.tabs.update(open.id, { url, active: true });
+  await browser.windows.update(open.windowId, { focused: true }).catch(() => {});
 }
 
 const barFolderKey = ctx => folderKeyOf(ctx.all, ctx.key);
@@ -503,7 +546,7 @@ function barCommandRows(ctx, uses, shortcuts, os) {
   const rows = [];
   const row = (command, shown) => rows.push({
     kind: "command", id: `command:${command.name}:${shown.value ?? ""}`, name: command.name, title: shown.label, value: shown.value, space: shown.space, here: true,
-    order: rows.length, careful: !!command.careful, shortcut: prettyKey(shortcuts.get(command.name), os) || null, placeholder: command.placeholder, heading: command.heading?.(ctx),
+    order: rows.length, careful: !!command.careful, typed: !!command.typed, suggested: !!command.suggest?.(ctx), shortcut: prettyKey(shortcuts.get(command.name), os) || null, placeholder: command.placeholder, heading: command.heading?.(ctx),
     ask: command.ask?.(ctx), list: command.list?.(ctx).map(c => ({ kind: "choice", id: `choice:${c.value}`, title: c.label, value: c.value, space: c.space, here: true })),
   });
   for (const command of BAR_COMMANDS) {

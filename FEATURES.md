@@ -150,6 +150,8 @@ part C).
 | Every tab at once | Zigzag | Done | checked: in the command bar itself, the one place to go from: with nothing typed it lists every space's tabs under the space's name, the space you are in first and the tab used last first in each; ← and → go from space to space, Enter on a space's row goes there; typing finds what it always found |
 | Search shortcuts: a keyword and ⇥ searches that site | Zigzag | Done | checked: "yt" and ⇥ (or Enter) chooses YouTube, and what you type then is searched there; "yt lofi" and "@wikipedia rome" search at once; "@" lists Firefox's engines; ⌫ goes back. Firefox's engines by their keyword and "@name", YouTube and GitHub of Tidier's own |
 | Next and previous tab as shown, the n-th tab of this space, next and previous space | A | Done | checked: ⌃⌘ and an arrow; ⌘1 to ⌘9, ⌘D and ⌘T, which the dotfiles take from Firefox (customKeys.json, read as Firefox starts); ⌃⌘, and ⌃⌘. back and forward through the tabs used recently |
+| Suggestions and more commands in the command bar | A | Done | checked: with nothing typed up to three suggestions that fit (Undo, the tab just closed, duplicates, a page off its saved address); Clear cache and reload, Reload, Mute, New space, Rename and Hide this space, and Settings: each part of the settings page |
+| Tidier's settings within reach | | Done | checked: ⌥⌘, next to Firefox's ⌘,; a gear at the end of the bar of spaces while the pointer is there; the menus and the command bar |
 | All shortcuts set in one place, in Tidier | | Done | checked: the settings page's Keys section, Copy for Claude's too; Firefox's own keys in about:keyboard |
 
 ## Look

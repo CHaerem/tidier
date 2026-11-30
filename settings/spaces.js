@@ -33,6 +33,7 @@ async function drawSpaces(force) {
   const focused = document.activeElement?.closest?.("[data-color], [data-icon]");
   const again = focused && { space: focused.closest("[data-space]")?.dataset.space, color: focused.dataset.color, icon: focused.dataset.icon };
   $("spaces").replaceChildren(...inBarOrder(isolated.spaces).map(spaceCard));
+  globalThis.drawSpaceMini?.(isolated.spaces); // miniatures.js
   // A colour or an icon chosen: the keyboard stays on it, rather than going back to the top.
   if (again?.space) $("spaces").querySelector(`[data-space="${again.space}"] ${again.color ? `[data-color="${again.color}"]` : `[data-icon="${again.icon}"]`}`)?.focus();
 }
@@ -57,7 +58,7 @@ function spaceCard(s) {
   const more = el("button", { className: "quiet more", textContent: open ? "Less" : "More", ariaExpanded: String(open), title: open ? "" : "Colour, icon, proxy, user agent, signing out, deleting" });
   more.onclick = () => { if (!moreOpen.delete(s.id)) moreOpen.add(s.id); asking.delete(s.id); spaceFacts.delete(s.id); drawSpaces(true); };
   // What changes every page in the space is said on its line, also with More closed.
-  // A space not on the bar (hidden on this machine, under Shown on this machine) says so too.
+  // A space not on the bar (hidden on this machine, under Shown here, in Your machines) says so too.
   const hiddenHere = !!state.order?.length && !state.order.includes(s.id);
   const special = [hiddenHere && "hidden here", s.network.proxy && "proxy", s.network.userAgent && "own user agent"].filter(Boolean).join(" · ");
   const card = el("div", { className: "space-card" }, el("div", { className: "line" }, spaceIcon(s.iconUrl, s.colorCode), nameField(s),

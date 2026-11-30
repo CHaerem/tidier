@@ -12,7 +12,7 @@ and writes PNGs at twice the size, as on a Retina screen:
     sidebar-SPACE-WIDTH-SCHEME   the sidebar per space, at 220, 300 and 480 px, light and dark
                                  (menu-space-colour: a space's Colour list)
     window-SPACE-SCHEME          the whole window around it, with userChrome.css
-    hover-*, menu-*, state-*     one thing at a time, at 300 px, light and dark (state-folder-icons: folders
+    hover-*, menu-*, state-*     one thing at a time (hover-space: the gear for the settings shows too), at 300 px, light and dark (state-folder-icons: folders
                                  with icons of their own; -away-mark: the line at the list's edge when the tab
                                  you are on is out of view; -restart-line: Firefox must be started again;
                                  -live-kinds: an issue and a feed's entry in a live folder;
@@ -483,7 +483,7 @@ def space_by_space(cam):
 def hover(cam):
     select(cam.m, on_tab(PERSONAL), PERSONAL["ctx"])
     for name, selector in (("row", ROW), ("row-unloaded", "#tabs .row.tab.unloaded"), ("row-selected", "#tabs .row.tab.active"), ("close", ROW + " .close"),
-                           ("folder", FOLDER_HEAD), ("tile", "#essentials .tile:not(.active)"), ("new-tab", "#new-tab"), ("new-folder", "#new-folder"), ("space", "#spaces .space:not(.active)")):
+                           ("folder", FOLDER_HEAD), ("tile", "#essentials .tile:not(.active)"), ("new-tab", "#new-tab"), ("new-folder", "#new-folder"), ("space", "#spaces .space:not(.active)"), ("settings", "#open-settings")):
         if cam.wanted(f"hover-{name}") and cam.point_at(selector):
             cam.shoot(f"hover-{name}")
     cam.mouse_away()
@@ -1160,6 +1160,11 @@ SETTINGS_IN_FULL = """
     line.append(box, name);
   }
   $("merge-result").textContent = "Took in 7 essentials, 3 folders and 12 saved tabs. Nothing here was removed.";
+  document.querySelectorAll("details.folded").forEach(d => { d.open = true; }); // everything under Other settings, opened
+  // The miniatures: the sidebar as the second space has it, pointed at in the list, and a tab
+  // that is unloaded before it is closed (typed, not saved).
+  document.querySelectorAll("#spaces .space-card")[1]?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+  $("unload-hours").value = 3; $("unload-hours").dispatchEvent(new Event("input"));
   if ($("keys-extra").hidden) $("keys-more").click(); // the commands with no key, shown
   // Sync as it is with two other machines, one of which keeps a space to itself, and the question
   // turning it on asks, with a setup from another machine (made up, in this Firefox's own storage.sync).

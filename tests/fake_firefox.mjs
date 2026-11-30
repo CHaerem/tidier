@@ -173,7 +173,7 @@ export class FakeFirefox {
       show: async ids => { ff.log.push(["show", ids]); for (const id of [ids].flat()) need(id).hidden = false; },
       hide: async ids => { ff.log.push(["hide", ids]); for (const id of [ids].flat()) { const t = need(id); if (!t.pinned && !t.active) t.hidden = true; } },
       discard: async id => { const t = need(id); ff.log.push(["discard", id]); if (!t.active && !ff.refuseDiscard?.has(id)) t.discarded = true; }, // Firefox refuses the selected tab, and a page with unsaved input
-      reload: async id => { need(id); ff.log.push(["reload", id]); },
+      reload: async (id, o) => { need(id); ff.log.push(o?.bypassCache ? ["reload", id, "bypassCache"] : ["reload", id]); },
       // As SessionStore does: created blank, then the original's values, then its page.
       duplicate: async (id, { active, index } = {}) => {
         const o = need(id), t = ff.addTab(o.windowId, { url: "about:blank", cookieStoreId: o.cookieStoreId, active: false, index });

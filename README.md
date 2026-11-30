@@ -460,6 +460,9 @@ With Tidier alone, the keys follow what the sidebar shows (`shortcuts.js`,
 - ⇧⌘K: the command bar, and ⌘T as well once `about:keyboard` has cleared Firefox's own ⌘T
 - ⌃⌘, and ⌃⌘.: back to the tab used before, and forward again, through this space's list (Arc's ⌃Tab, which no extension can have)
 - ⇧⌘C: copy the address (a word at the top of the page says so, or the line in the sidebar where a page takes none; the menus' Copy address says the same); ⌃⇧S: show or hide the sidebar
+- ⌥⌘,: Tidier's settings, next to Firefox's own ⌘,. They are also behind the gear at the end
+  of the bar of spaces, there while the pointer is at the bar, in the menus of the list and of
+  a space, and in the command bar
 - ⌘Z, with the keyboard in the sidebar: what the quiet line offers to undo, while it shows
 - Copy page for Claude, Copy these tabs for Claude and Ask Claude about this page: no key
   until you give them one, in the same Keys section once Copy for Claude is on
@@ -522,6 +525,16 @@ space you are in first and then the others in the bar's order, and in each its t
 essentials, the one used last first (`emptyResults`, `commandbar/rank.js`). The tab used last
 is selected, so ⇧⌘K and Enter is Arc's way back; ← and → go from space to space; Enter on a
 space's row goes to that space. The commands come after all of them; typing finds them.
+Above it all, at most three suggestions that fit what just happened, marked *Suggested*:
+Undo while the sidebar offers it, the tab closed in the last ten minutes, duplicate tabs to
+close, a page off its saved address. The tab stays selected, so a suggestion is taken with ↑.
+
+Besides what the menus have, the bar has *Clear cache and reload* (every part of the page
+fetched again past the cache, as ⇧⌘R does: Firefox lets an extension empty the cache only
+all at once, for every site), *Reload*, *Mute* and *Unmute* for the tab, *New space*,
+*Rename* and *Hide on this machine* for the space you are in, and *Settings: Keys* and the
+other parts of the settings page, which the page opens unfolded. Those last are found only
+by typing.
 
 Search shortcuts (`commandbar/engines.js`), as Zigzag's and Firefox's own: an engine's
 keyword offers it first (*Search YouTube* for "yt"), and ⇥ or Enter chooses it; what you
@@ -648,8 +661,8 @@ hold its customers' addresses: tick it off on the workplace's Mac.
 
 **A hidden space** leaves the bar and every window on this machine, and ⌃1/2/3 skip it.
 Nothing is deleted: showing it again brings everything back, unloaded. A rule for it opens
-the tab in the space you are in and says so. Hide one on the settings page (Shown on this
-machine, under Your machines, which also says why one is hidden that it cannot show), or declare it
+the tab in the space you are in and says so. Hide one on the settings page (Shown here,
+under Your machines, which also says why one is hidden that it cannot show), or declare it
 for a machine by name in Tidier's managed storage:
 `"data": { "hiddenSpaces": ["Name of the space"] }`. Firefox reads
 that file once each time Tidier starts, so a change there needs a restart of Firefox.

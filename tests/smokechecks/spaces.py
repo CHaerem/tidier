@@ -227,7 +227,7 @@ def alone_sync_hide(m):
     check("turned on with a setup here, it asks first, and writes nothing until asked",
           r["choice"]["shown"] and "Nothing has come from your other machines yet" in r["choice"]["text"] and r["choice"]["written"] == 0, str(r["choice"]))
     text = json.dumps(r["items"])
-    check("turned on, the page says how much is used", "KB of the 100 KB" in r["state"] and r["bytes"] > 0, r["state"])
+    check("turned on, the page says how much is used", "KB of 100 KB" in r["state"] and r["bytes"] > 0, r["state"])
     check("essentials, folders and saved tabs go into storage.sync, with no container id and no icon",
           all(f'["{kind}",' in text for kind in "eft") and "firefox-container" not in text and "favicon" not in text and "data:image" not in text, text[:300])
     rows = {row[3]: row for row in r["items"].get("1/m.0", []) if row[0] == "s"}

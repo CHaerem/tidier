@@ -23,24 +23,29 @@
     </div>
   </section>
 
-  <section>
+  <!-- What is used every day, open; the rest folded under More, a line each until opened. -->
+  <section id="spaces-section">
     <h2>Spaces</h2>
-    <p class="hint">A space is a Firefox container, with its own logins.</p>
-    <div id="spaces"></div>
-    <div class="line after-spaces">
-      <button id="new-space" hidden>New space</button>
-      <button id="allow-hiding" hidden>Let Tidier hide the other spaces' tabs</button>
-    </div>
-    <div id="isolation-ask" hidden>
-      <p class="hint">Without the next permission, a page's first request can go out in the wrong space before Tidier opens it again in the right one.</p>
-      <button id="allow-isolation">Let Tidier stop pages loading in the wrong space</button>
+    <div class="with-mini">
+      <div>
+        <div id="spaces"></div>
+        <div class="line after-spaces">
+          <button id="new-space" hidden>New space</button>
+          <button id="allow-hiding" hidden>Let Tidier hide the other spaces' tabs</button>
+        </div>
+        <div id="isolation-ask" hidden>
+          <p class="hint">Without it, a page's first request can go out in the wrong space.</p>
+          <button id="allow-isolation">Let Tidier stop pages loading in the wrong space</button>
+        </div>
+      </div>
+      <div id="space-mini" aria-hidden="true"></div>
     </div>
   </section>
 
   <section id="sync-section">
     <h2>Your machines</h2>
     <label class="line"><input type="checkbox" id="sync-on"><span class="label-text">Keep the same setup on all my machines</span></label>
-    <p class="hint">Essentials, folders, saved tabs, rules, spaces and settings go through Firefox Sync: sign in to Firefox, and tick Add-ons in its Sync settings. Ordinary tabs and what is open stay on each machine.</p>
+    <p class="hint">Through Firefox Sync, with Add-ons ticked in its settings. Ordinary tabs stay on each machine.</p>
     <div id="sync-choice" hidden></div>
     <p id="sync-state" hidden></p>
     <p id="sync-left" hidden></p>
@@ -48,66 +53,68 @@
     <div id="spaces-here" hidden></div>
   </section>
 
-  <section>
-    <h2>Tabs that tidy themselves</h2>
-    <label>Close tabs not used for <input type="number" id="archive-hours" min="0" max="8760" step="1" required> <span class="nowrap">hours (0: never)</span></label>
-    <p class="hint">Essentials, tabs in folders, tabs you are looking at and tabs playing sound stay. A closed tab is kept in its space's archive.</p>
-    <label>Unload tabs not used for <input type="number" id="unload-hours" min="0" max="8760" step="0.25" required> <span class="nowrap">hours (0: never)</span></label>
-    <p class="hint">An unloaded tab stays in the list and frees its memory; its page comes back when you select it. With more than 20 loaded, one unseen for a quarter of an hour is unloaded too. Essentials, tabs you are looking at, tabs playing sound or in a call, and pages with unsaved input stay loaded.</p>
+  <section id="tabs-section">
+    <h2>Tabs</h2>
+    <label class="line">Close tabs not used for <input type="number" id="archive-hours" min="0" max="8760" step="1" required> <span class="nowrap">hours (0: never)</span></label>
+    <label class="line">Unload tabs not used for <input type="number" id="unload-hours" min="0" max="8760" step="0.25" required> <span class="nowrap">hours (0: never)</span></label>
+    <div id="tabs-mini" aria-hidden="true"></div>
+    <p class="hint">Essentials, tabs in folders and tabs playing sound are never closed. An unloaded tab loads again when you select it.</p>
   </section>
 
-  <section>
-    <h2>Rules</h2>
-    <p class="hint">An address that always opens in a given space: text to find in it, or /a regular expression/. Used for a tab's first page and an address you type or choose, never for a link inside a page.</p>
-    <div id="rules"></div>
-    <p class="line hint" id="rule-undo" hidden></p>
-    <button id="add-rule">Add a rule</button>
-  </section>
+  <h2 class="more-head">Other settings</h2>
 
-  <section id="keys-section">
-    <h2>Keys</h2>
-    <p class="hint">Click a key, then press the new one. ⌫ removes it, Esc keeps it. ⌥⌘ and an arrow stay Firefox's. A key Firefox uses itself, such as ⌘1 or ⌘D, is dashed until it is cleared in <code>about:keyboard</code>.</p>
+  <details class="folded" id="keys-section">
+    <summary>Keys</summary>
+    <p class="hint">Click a key, then press the new one. ⌫ removes it, Esc keeps it. A dashed key is Firefox's own until it is cleared in <code>about:keyboard</code>.</p>
     <div id="keys"></div>
     <button id="keys-more" class="quiet" aria-expanded="false" hidden>More commands</button>
     <div id="keys-extra" hidden></div>
     <button id="keys-back" hidden>Back to the usual keys</button>
-  </section>
+  </details>
 
-  <section id="live-section">
-    <h2>Live folders</h2>
-    <p class="hint">A folder that fills itself: your open pull requests or issues on GitHub, the repositories you work in, or a feed's newest entries. GitHub is asked by a small helper on this machine, with the login of its own tool (gh); that login never comes to Tidier.</p>
+  <details class="folded" id="rules-section">
+    <summary>Rules</summary>
+    <p class="hint">An address that always opens in a given space: text in it, or /a regular expression/.</p>
+    <div id="rules"></div>
+    <p class="line hint" id="rule-undo" hidden></p>
+    <button id="add-rule">Add a rule</button>
+  </details>
+
+  <details class="folded" id="live-section">
+    <summary>Live folders</summary>
+    <p class="hint">A folder that fills itself: your pull requests or issues on GitHub, your repositories, or a feed.</p>
     <div id="live-folders"></div>
     <p class="hint" id="live-state" hidden></p>
     <button id="add-live">Add a live folder</button>
-  </section>
+  </details>
 
-  <section id="little-section">
-    <h2>Links from other apps</h2>
+  <details class="folded" id="little-section">
+    <summary>Links from other apps</summary>
     <label class="line"><input type="checkbox" id="little-window"><span class="label-text">Open them in a small window, to read and close, or to keep</span></label>
     <p class="hint" id="peek-state"></p>
     <button id="peek-allow" hidden>Allow access to all websites</button>
-  </section>
+  </details>
 
-  <section id="fullscreen-section">
-    <h2>Fullscreen</h2>
+  <details class="folded" id="fullscreen-section">
+    <summary>Fullscreen</summary>
     <label class="line"><input type="checkbox" id="fullscreen-stays"><span class="label-text">A page in fullscreen stays in its window when its tab is selected in another</span></label>
     <p class="hint" id="fullscreen-state"></p>
     <button id="fullscreen-allow" hidden>Allow access to all websites</button>
-  </section>
+  </details>
 
-  <section id="pictures-section">
-    <h2>Pictures of pages</h2>
+  <details class="folded" id="pictures-section">
+    <summary>Pictures of pages</summary>
     <p class="hint" id="pictures-state"></p>
     <button id="pictures-allow" hidden>Allow pictures of pages</button>
-  </section>
+  </details>
 
-  <section>
-    <h2>Copies</h2>
-    <p class="hint">Of your essentials and folders, once a day, kept for two weeks in <code>~/.config/tidier/copies</code> by Tidier's helper (<code>native/install.sh</code>). Taking one in adds what is missing here and removes nothing, so it is also the way back after sync.</p>
+  <details class="folded" id="copies-section">
+    <summary>Copies</summary>
+    <p class="hint">A copy of your essentials and folders is made each day, in <code>~/.config/tidier/copies</code>. Taking one in adds what is missing and removes nothing.</p>
     <p id="copy-state"></p>
     <button id="copy-now">Make a copy now</button>
     <button id="copy-save">Save a copy as a file…</button>
-    <p><label>Take in a copy (from this or another machine) <input type="file" class="file-input" id="copy-file" accept=".json"></label></p>
+    <p><label>Take in a copy <input type="file" class="file-input" id="copy-file" accept=".json"></label></p>
     <div id="merge" hidden>
       <h3>Choose what to take in</h3>
       <div id="merge-spaces"></div>
@@ -117,19 +124,19 @@
     <p id="merge-result"></p>
     <div id="from-sidebery">
       <h3>From Sidebery</h3>
-      <p class="hint">Sidebery's rules, the order of its spaces and which folders were closed can only be read from its export. Taking it in changes nothing else.</p>
-      <p><label>Import Sidebery's export <input type="file" class="file-input" id="sidebery-file" accept=".json"></label></p>
+      <p><label>Import Sidebery's export (its rules, the order of its spaces, closed folders) <input type="file" class="file-input" id="sidebery-file" accept=".json"></label></p>
       <p id="sidebery-result"></p>
     </div>
-  </section>
+  </details>
 
-  <section id="claude-section"></section>
+  <details class="folded" id="claude-section"></details>
 
   <p class="hint" id="version"></p>
   <script src="../sidebar/secondclick.js"></script>
   <script src="../rulematch.js"></script>
   <script src="spaces.js"></script>
   <script src="settings.js"></script>
+  <script src="miniatures.js"></script>
   <script src="littlewindow.js"></script>
   <script src="fullscreen.js"></script>
   <script src="livefolders.js"></script>
