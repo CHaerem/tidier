@@ -20,16 +20,16 @@ function drawSpaceMini(spaces = miniSpaces) {
   const tile = () => el("span", { className: "mini-tile" });
   const row = width => el("span", { className: "mini-row" }, el("span", { className: "mini-dot" }), el("span", { className: "mini-line", style: `width:${width}%` }));
   const bar = el("div", { className: "mini-bar" }, ...inBar.map(x => {
-    const icon = spaceIcon(x.iconUrl, x.colorCode); // spaces.js
-    return el("span", { className: "mini-space" + (x.id === s.id ? " on" : "") }, icon);
+    return el("span", { className: "mini-space" + (x.id === s.id ? " on" : "") }, spaceMark(x)); // spaces.js
   }));
   const side = el("div", { className: "mini-side own-accent" + (shownHere(s.id) ? "" : " away") },
     el("div", { className: "mini-tiles" }, tile(), tile(), tile()),
     el("span", { className: "mini-folder" }, el("span", { className: "mini-line", style: "width:46%" })),
     row(70), row(56), el("span", { className: "mini-gap" }), row(64), row(48), row(58),
     bar);
-  side.style.setProperty("--accent", s.colorCode);
-  box.replaceChildren(side, el("span", { className: "mini-caption", textContent: shownHere(s.id) ? s.name : `${s.name}: not shown here` }));
+  side.style.setProperty("--accent", s.colour);
+  const name = nameIcon(s.name).rest || s.name; // emoji.js: its icon is on the bar
+  box.replaceChildren(side, el("span", { className: "mini-caption", textContent: shownHere(s.id) ? name : `${name}: not shown here` }));
 }
 
 // The space a line is about, in the list of spaces or in Shown here.

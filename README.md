@@ -211,8 +211,11 @@ be done, in order, is in [PLAN.md](PLAN.md).
    shown what a dragged tab is shown (the line where it lands, a closed folder that opens,
    a space gone to). Only what is surely a link counts: text may be anything, and a file's
    address is none a tab here can open.
-10. **Any colour for a space** (`spacelook.js`, *Colour* in a space's menu): one of a short
-   list, or any colour typed (`#4a90d9`, or a name), and back to its container's. It is
+10. **Any colour for a space** (`spacelook.js`, *Colour* in a space's menu, and the same
+   under its *More* on the settings page): one of a short list (`sidebar/swatches.js`), or
+   any colour typed (`#4a90d9`, or a name), and back to its container's. Its icon too is set
+   the same way in both places, an emoji before its name; Firefox's own icon and colour for
+   the container show only in Firefox's own menus, and Tidier does not offer them. It is
    the dot's colour, and the window takes a soft tint of it, the sidebar and the frame
    around the page alike, light or dark as the system is. A container can only have one of
    Firefox's eight colours, so the chosen one is Tidier's own; with sync on it is the same

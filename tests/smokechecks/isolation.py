@@ -272,17 +272,29 @@ def alone_isolation(m):
       name.dispatchEvent(new page.Event("change", {bubbles: true}));
       await wait(500);
       const now = () => doc.querySelector(`#spaces .space-card[data-space="${id}"]`);
-      now().querySelector(".swatch[data-color=red], .swatch[data-color=orange]").click();
+      // Its colour and icon are the sidebar's: Tidier's colour for it, and an emoji before its name.
+      now().querySelector('.swatch[data-color="#ff613d"]').click();
       await wait(600);
-      now().querySelector(".icon-choice[data-icon=tree]").click();
+      const find = now().querySelector(".icon-find");
+      find.value = "tree"; find.dispatchEvent(new page.Event("input", {bubbles: true}));
+      now().querySelector(".icon-choice").click();
       await wait(600);
       const c = await page.browser.contextualIdentities.get(id);
-      out.saved = {name: c.name, color: c.color, icon: c.icon};
-      out.shown = {swatch: now().querySelector(".swatch.chosen")?.dataset.color, icon: now().querySelector(".icon-choice.chosen")?.dataset.icon};
+      out.saved = {name: c.name, colour: (await page.browser.storage.local.get("spaceColours")).spaceColours?.[id]};
+      out.shown = {swatch: now().querySelector(".swatch.chosen")?.dataset.color, mark: now().querySelector(".space-mark").textContent, field: now().querySelector("input[type=text]").value};
+      // And no icon again, which leaves the name as it was, and its container's colour again (for the groups after this one).
+      const button = words => [...now().querySelectorAll(".space-more .quiet")].find(b => b.textContent === words);
+      button("No icon").click();
+      await wait(600);
+      button("Its container's colour").click();
+      await wait(600);
+      out.back = {name: (await page.browser.contextualIdentities.get(id)).name, colour: (await page.browser.storage.local.get("spaceColours")).spaceColours?.[id] ?? null};
       out.id = id;
       return out;""")
     check("New space on the settings page makes one, ready to name, with a look of its own", r.get("after") == r.get("before", 0) + 1 and r.get("focus") and r.get("name") == "New space", str(r))
-    check("its name, colour and icon are changed there", r["saved"]["name"] == "Smoke space" and r["saved"]["color"] in ("red", "orange") and r["saved"]["icon"] == "tree" and r["shown"] == {"swatch": r["saved"]["color"], "icon": "tree"}, str(r))
+    icon = r.get("shown", {}).get("mark") or "?"
+    check("its name, colour and icon are changed there, as the sidebar's menu changes them", r["saved"] == {"name": f"{icon} Smoke space", "colour": "#ff613d"}
+          and icon != "?" and r["shown"] == {"swatch": "#ff613d", "mark": icon, "field": "Smoke space"} and r["back"] == {"name": "Smoke space", "colour": None}, str(r))
     new_id = r["id"]
     r = sidebar_page(m, """
       const dot = doc.querySelector(`#spaces .space[data-space="${args[0]}"]`);

@@ -189,7 +189,13 @@ h3 { margin: 14px 0 6px; font-size: var(--size); line-height: 20px; font-weight:
 .space-card { padding: 2px 0; }
 .space-card + .space-card { border-top: 1px solid var(--line); }
 .space-card > .line { margin: 4px 0; }
-.space-icon { flex: none; display: inline-block; width: 18px; height: 18px; background: var(--color); -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+/* A space as the bar draws it: its emoji, or a dot in its colour. */
+.space-mark { flex: none; display: grid; place-items: center; width: 18px; height: 18px; font-size: 15px; line-height: 1; }
+.space-mark:not(.emoji)::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--color); }
+.swatch.any { padding: 0; border: 0; overflow: hidden; background: conic-gradient(#ff613d, #ffcb00, #51cd00, #00c79a, #37adff, #af51f5, #ff4bda, #ff613d); }
+.swatch.any::-moz-color-swatch { opacity: 0; }
+.icon-find { width: 100%; margin-bottom: 6px; }
+.icon-choice { font-size: 16px; line-height: 1; }
 /* A quiet button is words you can press, with no fill until the pointer comes to it, More and
  * Less alike. */
 .quiet, .quiet[aria-expanded="true"] { border: 0; background: none; color: var(--muted); padding: 5px 8px; border-radius: var(--radius-sm); }
@@ -254,7 +260,8 @@ label.line > input[type=checkbox] { flex: none; margin-top: 2px; }
 .mini-gap { flex: 1; }
 .mini-bar { display: flex; justify-content: center; gap: 3px; }
 .mini-space { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; }
-.mini-space .space-icon { width: 11px; height: 11px; }
+.mini-space .space-mark { width: 12px; height: 12px; font-size: 10px; }
+.mini-space .space-mark:not(.emoji)::before { width: 6px; height: 6px; }
 .mini-space.on { background: var(--tile-hover); }
 .mini-caption { font-size: var(--size-small); line-height: 16px; color: var(--muted); }
 #space-mini > .mini-caption { text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

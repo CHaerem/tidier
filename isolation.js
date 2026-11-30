@@ -1011,12 +1011,15 @@ async function isolationAction(msg) {
       ids.sort((a, b) => (rank.get(a.cookieStoreId) ?? Infinity) - (rank.get(b.cookieStoreId) ?? Infinity));
       const spaces = await Promise.all(ids.map(async c => ({
         id: c.cookieStoreId, name: c.name, color: c.color, colorCode: c.colorCode, icon: c.icon, iconUrl: c.iconUrl,
+        // The colour the sidebar draws it in (spacelook.js), and whether it is one chosen in Tidier.
+        colour: spaceColour(c.cookieStoreId, c.colorCode) ?? c.colorCode, ownColour: c.cookieStoreId in chosenColours,
         network: network[c.cookieStoreId] ?? {}, contents: await spaceContents(c.cookieStoreId),
       })));
       return { spaces, looks: await spaceLooks(), guarding, proxyTypes: PROXY_TYPES };
     }
     case "new": return (await newSpace(msg.name)).cookieStoreId;
     case "edit": await browser.contextualIdentities.update(msg.id, msg.changes); return true;
+    case "colour": await setSpaceColour(msg.id, msg.colour); return true; // spacelook.js
     case "network": return setSpaceNetwork(msg.id, msg);
     case "signOut": return signOutSpace(msg.id);
     case "delete": return deleteSpace(msg.id);

@@ -1161,6 +1161,7 @@ SETTINGS_IN_FULL = """
   }
   $("merge-result").textContent = "Took in 7 essentials, 3 folders and 12 saved tabs. Nothing here was removed.";
   document.querySelectorAll("details.folded").forEach(d => { d.open = true; }); // everything under Other settings, opened
+  document.querySelectorAll("#spaces .space-card .more")[1]?.click(); // a space's More: its colour and icon, as the sidebar's
   // The miniatures: the sidebar as the second space has it, pointed at in the list, and a tab
   // that is unloaded before it is closed (typed, not saved).
   document.querySelectorAll("#spaces .space-card")[1]?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));

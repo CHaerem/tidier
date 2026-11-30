@@ -4,6 +4,11 @@
 // One line per space, with its icon and name. What is rarely wanted is behind a small
 // "More": colour, icon, proxy, user agent, signing out, deleting. The two things that
 // cannot be undone ask first, in place: never a dialog.
+//
+// Its icon and colour are the sidebar's, set the same way as from its menu (spacemenu.js):
+// the icon is the emoji its name starts with (emoji.js), the colour Tidier's own for it
+// (spacelook.js). Firefox's own icon and colour for the container show only in Firefox's own
+// menus, and are not offered here: two of each, with the same names, was one too many.
 
 const isolation = (what, more) => browser.runtime.sendMessage({ type: "isolation:" + what, ...more });
 // Must be called right in your click, or Firefox refuses to ask.
@@ -14,11 +19,12 @@ const spaceFacts = new Map(); // space -> a line to show under it, until the nex
 const unsavedNetwork = new Map(); // space -> a proxy typed that could not be saved, kept to be put right
 let isolated = null;
 
-function spaceIcon(iconUrl, color) {
-  const icon = el("span", { className: "space-icon" });
-  icon.style.setProperty("--icon", `url("${iconUrl}")`);
-  icon.style.setProperty("--color", color);
-  return icon;
+// As the bar draws it: its emoji, or a dot in its colour.
+function spaceMark(s) {
+  const { icon } = nameIcon(s.name); // emoji.js
+  const mark = el("span", { className: icon ? "space-mark emoji" : "space-mark", textContent: icon });
+  mark.style.setProperty("--color", s.colour);
+  return mark;
 }
 
 // Redrawn after each thing you do here. Otherwise (a permission given, say) not while you
@@ -40,15 +46,18 @@ async function drawSpaces(force) {
 
 // A space's name. An emptied field is no name: the one it has comes back, and is kept as
 // the field's own, so that clearing it after a rename does not bring back an older one.
+// (The name without its icon, which is beside it: changing the one keeps the other.)
 function nameField(s) {
-  const name = el("input", { type: "text", value: s.name, ariaLabel: `Name of ${s.name}` });
+  const { icon, rest } = nameIcon(s.name);
+  const name = el("input", { type: "text", value: rest, ariaLabel: `Name of ${rest}` });
   name.dataset.nameOf = s.id;
   name.onchange = () => {
     const given = name.value.trim();
-    if (!given) { name.value = s.name; return; }
-    if (given === s.name) return;
-    s.name = given;
-    ask("space", { id: s.id, changes: { name: given } });
+    if (!given) { name.value = nameIcon(s.name).rest; return; }
+    const whole = icon ? withIcon(given, icon) : given;
+    if (whole === s.name) return;
+    s.name = whole;
+    ask("space", { id: s.id, changes: { name: whole } });
   };
   return name;
 }
@@ -61,7 +70,7 @@ function spaceCard(s) {
   // A space not on the bar (hidden on this machine, under Shown here, in Your machines) says so too.
   const hiddenHere = !!state.order?.length && !state.order.includes(s.id);
   const special = [hiddenHere && "hidden here", s.network.proxy && "proxy", s.network.userAgent && "own user agent"].filter(Boolean).join(" · ");
-  const card = el("div", { className: "space-card" }, el("div", { className: "line" }, spaceIcon(s.iconUrl, s.colorCode), nameField(s),
+  const card = el("div", { className: "space-card" }, el("div", { className: "line" }, spaceMark(s), nameField(s),
     el("span", { className: "space-special", textContent: special, hidden: !special }), more));
   card.dataset.space = s.id;
   if (open) card.append(spaceMore(s));
@@ -71,23 +80,9 @@ function spaceCard(s) {
 const spaceField = (label, ...content) => el("div", { className: "field" }, el("span", { className: "label", textContent: label }), el("div", { className: "content" }, ...content));
 
 function spaceMore(s) {
-  const choose = changes => async () => { await isolation("edit", { id: s.id, changes }); drawSpaces(true); };
-  const colors = isolated.looks.colors.map(c => {
-    const b = el("button", { className: "swatch" + (c.color === s.color ? " chosen" : ""), title: c.color, ariaLabel: c.color });
-    b.dataset.color = c.color;
-    b.style.setProperty("--color", c.colorCode);
-    b.onclick = choose({ color: c.color });
-    return b;
-  });
-  const icons = isolated.looks.icons.map(i => {
-    const b = el("button", { className: "icon-choice" + (i.icon === s.icon ? " chosen" : ""), title: i.icon, ariaLabel: i.icon }, spaceIcon(i.iconUrl, s.colorCode));
-    b.dataset.icon = i.icon;
-    b.onclick = choose({ icon: i.icon });
-    return b;
-  });
   const box = el("div", { className: "space-more" },
-    spaceField("Colour", el("div", { className: "choices" }, ...colors)),
-    spaceField("Icon", el("div", { className: "choices" }, ...icons)),
+    spaceField("Colour", ...colourChoices(s)),
+    spaceField("Icon", ...iconChoices(s)),
     ...networkFields(s),
     spaceField("Logins", ...signOutPart(s)),
   );
@@ -95,6 +90,45 @@ function spaceMore(s) {
   const fact = spaceFacts.get(s.id);
   if (fact) box.append(el("p", { className: "hint fact", textContent: fact }));
   return box;
+}
+
+// Its colour: the sidebar's swatches (swatches.js), any other from the system's own picker,
+// and back to its container's when one is chosen.
+function colourChoices(s) {
+  const set = async colour => { await isolation("colour", { id: s.id, colour }); drawSpaces(true); };
+  const swatches = SWATCHES.map(([name, hex]) => {
+    const b = el("button", { className: "swatch" + (hex === s.colour ? " chosen" : ""), title: name, ariaLabel: name });
+    b.dataset.color = hex;
+    b.style.setProperty("--color", hex);
+    b.onclick = () => set(hex);
+    return b;
+  });
+  const other = el("input", { type: "color", className: "swatch any", value: /^#[0-9a-f]{6}$/i.test(s.colour) ? s.colour : "#808080", title: "Any colour", ariaLabel: "Any colour" });
+  other.onchange = () => set(other.value);
+  const back = el("button", { className: "quiet", textContent: "Its container's colour", hidden: !s.ownColour });
+  back.onclick = () => set(null);
+  return [el("div", { className: "choices" }, ...swatches, other), back];
+}
+
+// Its icon: an emoji at the start of its name, found by a word as in the sidebar's menu
+// (emojiSearch, emoji.js), or none.
+const ICONS_SHOWN = 24;
+function iconChoices(s) {
+  const { icon } = nameIcon(s.name);
+  const set = async chosen => { await ask("space", { id: s.id, changes: { name: withIcon(s.name, chosen) } }); drawSpaces(true); };
+  const find = el("input", { type: "text", className: "icon-find", placeholder: "Search, or type an emoji", ariaLabel: `Search for an icon for ${nameIcon(s.name).rest}` });
+  const found = el("div", { className: "choices" });
+  const draw = () => found.replaceChildren(...emojiSearch(find.value).slice(0, ICONS_SHOWN).map(({ icon: e, name }) => {
+    const b = el("button", { className: "icon-choice" + (e === icon ? " chosen" : ""), textContent: e, title: name ?? e, ariaLabel: name ?? e });
+    b.dataset.icon = e;
+    b.onclick = () => set(e);
+    return b;
+  }));
+  find.oninput = draw;
+  draw();
+  const none = el("button", { className: "quiet", textContent: "No icon", hidden: !icon || !nameIcon(s.name).rest });
+  none.onclick = () => set("");
+  return [find, found, none];
 }
 
 // A proxy and a user agent: asked for when first used, by the Save button's click.

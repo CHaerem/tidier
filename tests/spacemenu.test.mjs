@@ -207,7 +207,7 @@ function sidebar({ active = C1, tabs = [{ id: 1, active: true }, { id: 2 }], fol
   ctx.window = ctx;
   const REPO = new URL("../", import.meta.url);
   vm.runInContext(`let view = ${JSON.stringify({ space: active, tabs, folders, spaces: [{ id: C1, name: "One", color: "#000" }, { id: C2, name: "Two", color: "#000" }] })};`, ctx);
-  for (const f of ["sidebar/menu.js", "sidebar/tabmenu.js", "sidebar/spacemenu.js", "sidebar/emoji.js", "sidebar/moremenu.js"]) vm.runInContext(readFileSync(new URL(f, REPO), "utf8"), ctx, { filename: f });
+  for (const f of ["sidebar/menu.js", "sidebar/tabmenu.js", "sidebar/swatches.js", "sidebar/spacemenu.js", "sidebar/emoji.js", "sidebar/moremenu.js"]) vm.runInContext(readFileSync(new URL(f, REPO), "utf8"), ctx, { filename: f });
   vm.runInContext("var showMenu = items => __opened(items)", Object.assign(ctx, { __opened: items => menus.push(items) }));
   // Firefox's own menu is held back in the click; Tidier's comes once the background has answered.
   const rightClick = async (selector, dataset) => {

@@ -32,13 +32,7 @@ function setSpaceIcon(space, icon) {
   if (name && name !== s.name) send({ type: "renameSpace", space, name });
 }
 
-// Its colour (spacelook.js): one of a few, or any you type, and back to its container's.
-// Firefox's eight first, which a container can have too, then a few quieter ones.
-const SWATCHES = [
-  ["Blue", "#37adff"], ["Turquoise", "#00c79a"], ["Green", "#51cd00"], ["Yellow", "#ffcb00"],
-  ["Orange", "#ff9f00"], ["Red", "#ff613d"], ["Pink", "#ff4bda"], ["Purple", "#af51f5"],
-  ["Slate", "#64748b"], ["Brown", "#a1724e"], ["Grey", "#8f8f9d"],
-];
+// Its colour (spacelook.js): one of a few (SWATCHES, swatches.js), or any you type, and back to its container's.
 function colourMenu(space) {
   const s = view.spaces.find(x => x.id === space);
   const set = colour => send({ type: "spaceColour", space, colour });
