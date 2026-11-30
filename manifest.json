@@ -102,6 +102,9 @@
     "persistent": true
   },
   "commands": {
+    "open-settings": {
+      "description": "Open Tidier's settings"
+    },
     "copy-url": {
       "suggested_key": {
         "default": "Ctrl+Shift+C"

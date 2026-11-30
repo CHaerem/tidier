@@ -42,6 +42,10 @@ function openFolderMenuAt(key, live, x, y, byKey = false) {
     markMenuAbout([head]);
   }, err => console.error("Tidier: folder menu", err));
 }
+// The gear by the spaces, there when the pointer is at the bar (sidebar.css): the settings are
+// otherwise only in menus, or ⌥⌘, and the command bar, which you have to know of.
+document.getElementById("open-settings").onclick = () => browser.runtime.openOptionsPage();
+
 const listMenu = () => [
   ["New folder", () => { renameNext = true; send({ type: "newFolder", space: view.space }); }],
   ...(clearableHere() ? [clearItem()] : []), // spacemenu.js

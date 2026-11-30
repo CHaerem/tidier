@@ -12,7 +12,7 @@ and writes PNGs at twice the size, as on a Retina screen:
     sidebar-SPACE-WIDTH-SCHEME   the sidebar per space, at 220, 300 and 480 px, light and dark
                                  (menu-space-colour: a space's Colour list)
     window-SPACE-SCHEME          the whole window around it, with userChrome.css
-    hover-*, menu-*, state-*     one thing at a time, at 300 px, light and dark (state-folder-icons: folders
+    hover-*, menu-*, state-*     one thing at a time (hover-space: the gear for the settings shows too), at 300 px, light and dark (state-folder-icons: folders
                                  with icons of their own; -away-mark: the line at the list's edge when the tab
                                  you are on is out of view; -restart-line: Firefox must be started again;
                                  -live-kinds: an issue and a feed's entry in a live folder;
@@ -483,7 +483,7 @@ def space_by_space(cam):
 def hover(cam):
     select(cam.m, on_tab(PERSONAL), PERSONAL["ctx"])
     for name, selector in (("row", ROW), ("row-unloaded", "#tabs .row.tab.unloaded"), ("row-selected", "#tabs .row.tab.active"), ("close", ROW + " .close"),
-                           ("folder", FOLDER_HEAD), ("tile", "#essentials .tile:not(.active)"), ("new-tab", "#new-tab"), ("new-folder", "#new-folder"), ("space", "#spaces .space:not(.active)")):
+                           ("folder", FOLDER_HEAD), ("tile", "#essentials .tile:not(.active)"), ("new-tab", "#new-tab"), ("new-folder", "#new-folder"), ("space", "#spaces .space:not(.active)"), ("settings", "#open-settings")):
         if cam.wanted(f"hover-{name}") and cam.point_at(selector):
             cam.shoot(f"hover-{name}")
     cam.mouse_away()

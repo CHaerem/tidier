@@ -629,7 +629,7 @@ test("the commands table: only what applies, each with a name and a label, the m
   let page = await openBar(ff, x, w.id);
   const commands = page.sent[0].items.filter(i => i.kind === "command");
   const names = commands.map(c => c.name);
-  for (const name of ["new-tab", "new-folder", "go-to-space", "copy-url", "unload", "toggle-essential", "move-to-space", "close-tab", "settings"]) assert.ok(names.includes(name), name);
+  for (const name of ["new-tab", "new-folder", "go-to-space", "copy-url", "unload", "toggle-essential", "move-to-space", "close-tab", "open-settings"]) assert.ok(names.includes(name), name);
   assert.ok(!names.includes("reopen-closed"), "nothing closed yet");
   assert.ok(names.includes("clear-today"), "quiet.js clears");
   assert.ok(!names.includes("rename-folder"), "this tab is in no folder");
@@ -644,16 +644,16 @@ test("the commands table: only what applies, each with a name and a label, the m
   assert.deepEqual(Array.from(commands.filter(c => c.careful), c => c.name).sort(), ["clear-today", "close-tab"]);
   assert.equal(commands[0].name, "new-tab", "with nothing used yet, in the table's order");
   // Used once, a later command comes first next time; what closes tabs never moves up.
-  await page.tell({ type: "choose", row: { kind: "command", name: "settings" } }).catch(() => {});
+  await page.tell({ type: "choose", row: { kind: "command", name: "open-settings" } }).catch(() => {});
   await wait(300);
   page = await openBar(ff, x, w.id);
-  assert.equal(page.sent[0].items.filter(i => i.kind === "command")[0].name, "settings");
-  x.js(`barUses.set({ "clear-today": 50, "close-tab": 40, settings: 1 })`);
+  assert.equal(page.sent[0].items.filter(i => i.kind === "command")[0].name, "open-settings");
+  x.js(`barUses.set({ "clear-today": 50, "close-tab": 40, "open-settings": 1 })`);
   await page.tell({ type: "close", refocus: true });
   await wait(200);
   page = await openBar(ff, x, w.id);
   const after = page.sent[0].items.filter(i => i.kind === "command").map(c => c.name);
-  assert.equal(after[0], "settings");
+  assert.equal(after[0], "open-settings");
   assert.ok(after.indexOf("clear-today") > after.indexOf("new-tab"), String(after));
   x.kill();
 });

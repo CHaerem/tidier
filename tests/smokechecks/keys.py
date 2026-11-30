@@ -187,6 +187,12 @@ def alone_shortcuts(m):
     check("with the keyboard in the sidebar, ⌃⌘↓ goes to the next tab", selects(closed[1]), str(closed))
     m.js(keyboard_on_page)
 
+    # ⌥⌘, opens Tidier's settings, beside Firefox's own ⌘,.
+    go(",", ALT, CMD)
+    r = m.js(H + """const w = main(); for (let i = 0; i < 50 && !url(w.gBrowser.selectedTab).includes("/settings/settings.html"); i++) await wait(100);
+      const u = url(w.gBrowser.selectedTab); if (u.includes("/settings/settings.html")) w.gBrowser.removeTab(w.gBrowser.selectedTab); await wait(500); return u;""")
+    check("⌥⌘, opens Tidier's settings", "/settings/settings.html" in r, str(r))
+
     # The settings page lists them, and changes one with a real key press.
     def settings(script, *args):
         return ext_page(m, "/settings/settings.html", script, *args)

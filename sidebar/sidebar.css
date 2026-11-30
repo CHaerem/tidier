@@ -323,7 +323,16 @@ html.space-arriving .folder > .children { transition: none; } /* a whole space c
 
 /* --- Spaces: dots, the active one full and a little larger, the others a tint of theirs,
  * enough to tell them apart. Under the mouse only the dot answers. ------------------ */
-#spaces { flex: none; display: flex; justify-content: center; gap: 2px; padding: 2px 0 10px; }
+#spaces { flex: none; display: flex; justify-content: center; gap: 2px; padding: 2px 28px 10px; } /* (room at the sides for the gear, so the dots stay centred) */
+/* The gear for Tidier's settings, at the end of the bar: faint while the pointer is at the bar,
+ * and not there at all otherwise, as the sidebar holds only what is needed every day. */
+#open-settings {
+  position: fixed; right: 6px; bottom: 12px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--faint); opacity: 0; transition: opacity var(--quick), background-color var(--quick);
+}
+#open-settings::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; mask: var(--icon-settings) center / 14px no-repeat; }
+#spaces:hover ~ #open-settings, #open-settings:hover, #open-settings:focus-visible { opacity: 1; }
+#open-settings:hover { background: var(--hover); color: var(--text); }
 .space {
   width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
   background: none; display: grid; place-items: center; cursor: default;

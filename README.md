@@ -460,6 +460,9 @@ With Tidier alone, the keys follow what the sidebar shows (`shortcuts.js`,
 - ⇧⌘K: the command bar, and ⌘T as well once `about:keyboard` has cleared Firefox's own ⌘T
 - ⌃⌘, and ⌃⌘.: back to the tab used before, and forward again, through this space's list (Arc's ⌃Tab, which no extension can have)
 - ⇧⌘C: copy the address (a word at the top of the page says so, or the line in the sidebar where a page takes none; the menus' Copy address says the same); ⌃⇧S: show or hide the sidebar
+- ⌥⌘,: Tidier's settings, next to Firefox's own ⌘,. They are also behind the gear at the end
+  of the bar of spaces, there while the pointer is at the bar, in the menus of the list and of
+  a space, and in the command bar
 - ⌘Z, with the keyboard in the sidebar: what the quiet line offers to undo, while it shows
 - Copy page for Claude, Copy these tabs for Claude and Ask Claude about this page: no key
   until you give them one, in the same Keys section once Copy for Claude is on

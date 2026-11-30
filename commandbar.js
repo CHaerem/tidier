@@ -418,7 +418,7 @@ const BAR_COMMANDS = [
       }
     } },
   ...barListCommands(),
-  { name: "settings", label: "Settings", run: () => browser.runtime.openOptionsPage() },
+  { name: "open-settings", label: "Settings", run: () => browser.runtime.openOptionsPage() },
 ];
 
 // What the tab menu's More has, and a folder's and a space's menus (listactions.js), each by

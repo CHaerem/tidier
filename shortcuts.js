@@ -78,6 +78,8 @@ const COMMANDS = [
   // Without a sidebar a window has no list of tabs at all: a key to bring it back. ⌘S, Arc's, is compact mode in the dotfiles.
   { name: "_execute_sidebar_action", label: "Show or hide Tidier's sidebar", key: "MacCtrl+Shift+S", action: () => browser.sidebarAction.toggle() },
   { name: "copy-url", label: "Copy the address of the current tab", key: "Ctrl+Shift+C", action: copyUrl, always: true },
+  // ⌘, is Firefox's own settings, so Tidier's are next to it. In any window, as the gear by the spaces is.
+  { name: "open-settings", label: "Open Tidier's settings", key: "Ctrl+Alt+Comma", action: () => browser.runtime.openOptionsPage(), always: true },
   ...ORDINAL.slice(0, 5).map((nth, i) => ({ name: `space-${i + 1}`, label: `Go to the ${nth} space`, key: `MacCtrl+${i + 1}`, action: inQueue(w => switchToNth(w, i)) })),
   ...ORDINAL.map((nth, i) => ({ name: `tab-${i + 1}`, label: `Go to the ${nth} tab of this space`, key: `Ctrl+${i + 1}`, action: inQueue(w => nthTab(w, i + 1)) })),
   // The command bar's keys, carried out by commandbar.js itself: also in the bar's own small
