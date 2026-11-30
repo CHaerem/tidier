@@ -155,6 +155,22 @@ test("with nothing typed: every tab at once, space by space, the one you are in 
   assert.deepEqual([...resultsFor("", items, { spaces, space: "s2" })].map(r => r.title), rows.map(r => r.title));
 });
 
+test("with nothing typed, a few suggestions that fit come first, and what is found only by typing is not listed", () => {
+  const spaces = [{ id: "s1", name: "Work" }];
+  const command = (title, more = {}) => ({ kind: "command", id: title, title, here: true, ...more });
+  const items = [
+    { kind: "tab", id: "t", title: "A tab", url: "https://a.example/", space: "s1", lastUsed: NOW },
+    command("New tab"), command("Undo: closed 3 tabs", { suggested: true }), command("Reopen closed tab", { suggested: true }),
+    command("Close 2 duplicate tabs", { suggested: true }), command("Back to saved address", { suggested: true }),
+    command("Settings: Keys", { typed: true }),
+  ];
+  const rows = JSON.parse(JSON.stringify(emptyResults(items, spaces, "s1"))); // (made in the script's own world)
+  assert.deepEqual(rows.slice(0, 3).map(r => [r.title, r.suggestedNow]), [["Undo: closed 3 tabs", true], ["Reopen closed tab", true], ["Close 2 duplicate tabs", true]], "three at most");
+  assert.deepEqual(rows.slice(3).map(r => r.title), ["Work", "A tab", "New tab", "Back to saved address"]);
+  assert.ok(!rows.some(r => r.title === "Settings: Keys"));
+  assert.equal(resultsFor("keys", items, { now: NOW, spaces, space: "s1" }).find(r => r.kind === "command")?.title, "Settings: Keys", "typed, it is found");
+});
+
 test("⇥ completes: a site you are typing, else the address, else the title", () => {
   const row = { kind: "tab", title: "Page", url: "https://www.github.com/a/b" };
   assert.equal(completionFor(row, "git"), "github.com");
@@ -600,6 +616,33 @@ test("an address and ⌘↵ open a new tab in the active space, in the place new
   await wait(300);
   const copies = ff.list(w.id).filter(t => t.url === "https://there.example/page");
   assert.deepEqual(copies.map(t => t.cookieStoreId).sort(), [C1, C2].sort(), "a new one here, and the other left alone");
+  x.kill();
+});
+
+test("the tab's and the space's commands: reload, clear cache and reload, mute, a new space, rename and hide this one", async () => {
+  const ff = new FakeFirefox();
+  const { w, a } = world(ff);
+  ff.identities = { [C1]: { name: "Work", color: "blue", icon: "circle" }, [C2]: { name: "Private", color: "red", icon: "circle" } };
+  a.audible = true;
+  const x = await started(ff);
+  let page = await openBar(ff, x, w.id);
+  const names = page.sent[0].items.filter(i => i.kind === "command").map(c => c.name);
+  for (const name of ["reload-tab", "hard-reload", "mute-tab", "new-space", "rename-space", "hide-space"]) assert.ok(names.includes(name), name);
+  assert.ok(!names.includes("unmute-tab"), "nothing muted");
+  const choose = async (name, value) => { await page.tell({ type: "choose", row: { kind: "command", name }, ...(value !== undefined ? { value } : {}) }); await wait(400); page = await openBar(ff, x, w.id); };
+  await choose("hard-reload");
+  assert.deepEqual(ff.log.filter(l => l[0] === "reload"), [["reload", a.id, "bypassCache"]], "past the cache, the tab you are on only");
+  await choose("mute-tab");
+  assert.equal(a.mutedInfo?.muted, true);
+  await choose("rename-space", "Office");
+  assert.equal(ff.identities[C1].name, "Office");
+  await choose("new-space", "Reading");
+  const made = Object.keys(ff.identities).find(id => ff.identities[id].name === "Reading");
+  assert.ok(made, "made");
+  await wait(500);
+  await choose("hide-space");
+  assert.ok(x.js("isHiddenSpace")(made) || x.js("isHiddenSpace")(C1), "the space you are in is hidden on this machine");
+  assert.deepEqual(x.errors, []);
   x.kill();
 });
 

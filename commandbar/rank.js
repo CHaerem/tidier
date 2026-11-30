@@ -129,10 +129,14 @@ function addressFrom(text) {
 // as Zigzag has). Each space under a row with its name, the space you are in first, then the
 // others in the bar's order; in each, its tabs and essentials, the one used last first (the tab
 // you are on is the one you are least likely to be looking for). A space's row goes there.
-// Commands come after all of them: typing finds them sooner.
+// Commands come after all of them: typing finds them sooner. Before all of it, a few that fit
+// what just happened (`suggested`: Undo, the tab closed a moment ago, duplicates, a page off its
+// saved address), marked as such; what is found only by typing (`typed`) is not listed.
 // `spaces` as the bar has them, in its order; `space`, the one you are in.
+const BAR_SUGGESTED = 3;
 function emptyResults(items, spaces = [], space = null) {
-  const commands = items.filter(i => i.kind === "command").sort((a, b) => !!a.careful - !!b.careful); // the background gives them most used first
+  const commands = items.filter(i => i.kind === "command" && !i.typed).sort((a, b) => !!a.careful - !!b.careful); // the background gives them most used first
+  const suggested = commands.filter(c => c.suggested).slice(0, BAR_SUGGESTED);
   const tabs = items.filter(i => (i.kind === "tab" || i.kind === "essential") && !i.current);
   const order = [...spaces.filter(s => s.id === space), ...spaces.filter(s => s.id !== space)];
   const home = t => (order.some(o => o.id === t.space) ? t.space : space); // a tab without a container is the space you are in's
@@ -140,7 +144,7 @@ function emptyResults(items, spaces = [], space = null) {
     const own = tabs.filter(t => home(t) === s.id).sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0));
     return [{ kind: "space", id: `space:${s.id}`, title: s.name, space: s.id, count: own.length, here: s.id === space }, ...own];
   });
-  return [...(rows.some(r => r.kind !== "space") ? rows : []), ...commands];
+  return [...suggested.map(c => ({ ...c, suggestedNow: true })), ...(rows.some(r => r.kind !== "space") ? rows : []), ...commands.filter(c => !suggested.includes(c))];
 }
 
 // All the rows for what is typed, and an engine's first when the text names one.

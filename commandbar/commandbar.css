@@ -86,6 +86,9 @@ body { display: flex; flex-direction: column; overflow: hidden; color: var(--tex
 [data-icon="unload"] { --mask: var(--icon-moon); }
 [data-icon="pin"] { --mask: var(--icon-pin); }
 [data-icon="settings"] { --mask: var(--icon-settings); }
+[data-icon="eye"] { --mask: var(--icon-eye); }
+[data-icon="sound"] { --mask: var(--icon-sound); }
+[data-icon="muted"] { --mask: var(--icon-muted); }
 [data-icon="history"] { --mask: var(--icon-history); }
 [data-icon="bookmark"] { --mask: var(--icon-bookmark); }
 /* A space is its dot, in its colour. */

@@ -525,6 +525,16 @@ space you are in first and then the others in the bar's order, and in each its t
 essentials, the one used last first (`emptyResults`, `commandbar/rank.js`). The tab used last
 is selected, so ⇧⌘K and Enter is Arc's way back; ← and → go from space to space; Enter on a
 space's row goes to that space. The commands come after all of them; typing finds them.
+Above it all, at most three suggestions that fit what just happened, marked *Suggested*:
+Undo while the sidebar offers it, the tab closed in the last ten minutes, duplicate tabs to
+close, a page off its saved address. The tab stays selected, so a suggestion is taken with ↑.
+
+Besides what the menus have, the bar has *Clear cache and reload* (every part of the page
+fetched again past the cache, as ⇧⌘R does: Firefox lets an extension empty the cache only
+all at once, for every site), *Reload*, *Mute* and *Unmute* for the tab, *New space*,
+*Rename* and *Hide on this machine* for the space you are in, and *Settings: Keys* and the
+other parts of the settings page, which the page opens unfolded. Those last are found only
+by typing.
 
 Search shortcuts (`commandbar/engines.js`), as Zigzag's and Firefox's own: an engine's
 keyword offers it first (*Search YouTube* for "yt"), and ⇥ or Enter chooses it; what you

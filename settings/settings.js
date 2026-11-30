@@ -267,3 +267,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) refr
 browser.permissions.onAdded.addListener(refresh);
 browser.permissions.onRemoved.addListener(refresh);
 refresh();
+
+// A part of the page asked for by its name (settings.html#keys, from the command bar's
+// "Settings: Keys"): opened if it is folded, and brought into view. Again when only the # changes.
+function showPart() {
+  const part = location.hash && document.getElementById(location.hash.slice(1) + "-section");
+  if (!part) return;
+  if (part.tagName === "DETAILS") part.open = true;
+  part.scrollIntoView({ block: "start" });
+}
+window.addEventListener("hashchange", showPart);
+setTimeout(showPart, 300); // (once the page has drawn what it asked the background for)

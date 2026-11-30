@@ -111,6 +111,7 @@ function rowsNow() {
 const KIND_WORD = { closed: "closed", bookmark: "bookmark", history: "history" };
 function second(row) {
   if (row.kind === "space") return el("span", "site", row.count ? `${row.count} tab${row.count === 1 ? "" : "s"}` : "No tabs");
+  if (row.kind === "command" && row.suggestedNow && !step) return el("span", "site", "Suggested");
   if (row.kind === "command" || row.kind === "choice") return null; // a choice of space is the space itself
   const parts = [];
   const elsewhere = row.space && row.space !== data?.space && spaceOf(row.space);
@@ -139,7 +140,9 @@ function enterSays(row) {
 const COMMAND_ICONS = {
   "new-tab": "plus", "new-folder": "folder-plus", "reopen-closed": "undo", "clear-today": "close", "copy-url": "copy",
   "rename-tab": "rename", "rename-folder": "rename", unload: "unload", "toggle-essential": "pin", "move-to-folder": "folder",
-  "move-to-space": "go", "close-tab": "close", settings: "settings", "next-tab": "down", "previous-tab": "up",
+  "move-to-space": "go", "close-tab": "close", "open-settings": "settings", "settings-part": "settings", "next-tab": "down", "previous-tab": "up",
+  "new-space": "plus", "rename-space": "rename", "hide-space": "eye", "reload-tab": "history", "hard-reload": "history", "mute-tab": "muted", "unmute-tab": "sound",
+  undo: "undo", "back-to-saved": "back", "close-duplicates": "close",
   "next-space": "go", "previous-space": "back", "claude-copy-page": "copy", "claude-copy-tabs": "copy", "claude-ask": "open",
 };
 const iconOfCommand = row => COMMAND_ICONS[row.name] ?? "go";
@@ -204,8 +207,10 @@ function select(i) {
 function update({ keepSelected = false } = {}) {
   const was = keepSelected ? rows[selected]?.id : null;
   rows = rowsNow();
-  // (Not a space's row, when nothing is typed: the tab used last is what you most likely want.)
-  const at = was ? rows.findIndex(r => r.id === was) : rows.findIndex(r => r.kind !== "space");
+  // (Not a space's row, when nothing is typed: the tab used last is what you most likely want;
+  // a suggestion above it is there to be seen, and taken with ↑.)
+  const first = rows.findIndex(r => r.kind !== "space" && !r.suggestedNow);
+  const at = was ? rows.findIndex(r => r.id === was) : first >= 0 ? first : rows.findIndex(r => r.kind !== "space");
   selected = Math.max(at, 0);
   draw();
 }

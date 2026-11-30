@@ -420,11 +420,14 @@ def alone_command_bar(m):
     r = bar_page(m, """return {focused: doc.activeElement?.id === "field" && doc.hasFocus(), rows: doc.querySelectorAll(".row").length};""")
     check("the key opens the bar, ready to type", r["focused"] and r["rows"] > 0, str(r))
     # With nothing typed: every tab at once, space by space, the one you are in first.
+    # Above them, at most three suggestions that fit what just happened (Undo, the tab closed a moment ago).
     empty = bar_page(m, """const rows = [...doc.querySelectorAll(".row")];
-      return {kinds: rows.map(r => r.dataset.kind), titles: rows.map(r => r.querySelector(".title").textContent), selected: rows.findIndex(r => r.classList.contains("selected"))};""")
+      return {kinds: rows.map(r => r.dataset.kind), titles: rows.map(r => r.querySelector(".title").textContent), selected: rows.findIndex(r => r.classList.contains("selected")),
+        marked: rows.map(r => r.querySelector(".site")?.textContent === "Suggested")};""")
     heads = [i for i, k in enumerate(empty["kinds"]) if k == "space"]
     check("with nothing typed the bar is every tab at once: each space under its name, the one you are in first, a tab selected",
-          len(heads) >= 2 and heads[0] == 0 and empty["kinds"][empty["selected"]] != "space", str(empty))
+          len(heads) >= 2 and heads[0] <= 3 and all(k == "command" for k in empty["kinds"][:heads[0]]) and empty["kinds"][empty["selected"]] not in ("space", "command"), str(empty))
+    check("the suggestions above them are marked as such", all(empty["marked"][:heads[0]]) and not any(empty["marked"][heads[0]:]), str(empty))
     selected_row = """return [...doc.querySelectorAll(".row")].findIndex(r => r.classList.contains("selected"));"""
     bar_keys(m, ["\ue014"])  # →
     moved = bar_page(m, selected_row)
@@ -790,6 +793,16 @@ def alone_command_bar(m):
     r = m.js(H + """const w = main(); for (let i = 0; i < 50 && !url(w.gBrowser.selectedTab).includes("/settings/settings.html"); i++) await wait(100);
       const u = url(w.gBrowser.selectedTab); w.gBrowser.removeTab(w.gBrowser.selectedTab); await wait(800); return u;""")
     check("Settings opens Tidier's settings", "/settings/settings.html" in r, str(r))
+    # A part of it by its name: the page opens there, with that part unfolded.
+    bar_open(m)
+    bar_keys(m, "settings keys")
+    bar_rows_until(m, lambda rows: rows and rows[0]["title"] == "Settings: Keys")
+    bar_keys(m, [ENTER])
+    wait_for_bar(m, False)
+    r = ext_page(m, "/settings/settings.html", """for (let i = 0; i < 50 && !doc.getElementById("keys-section").open; i++) await wait(100);
+      return {open: doc.getElementById("keys-section").open, hash: page.location.hash};""")
+    check("Settings: Keys opens the settings at Keys, unfolded", r == {"open": True, "hash": "#keys"}, str(r))
+    m.js(H + """const w = main(); for (const t of [...w.gBrowser.tabs]) if (url(t).includes("/settings/settings.html")) w.gBrowser.removeTab(t); await wait(500); return 1;""")
 
     # What you selected in the sidebar is what the commands act on. Its page in a tab stands
     # in for the sidebar, which is closed meanwhile: only one must answer, and a page's own
