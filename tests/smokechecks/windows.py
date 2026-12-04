@@ -1,6 +1,6 @@
-"""The small window for links from other apps."""
+"""Windows: the small window for links from other apps, and a site's zoom for each screen."""
 from testfirefox import EXT_ID
-from smokechecks.base import CTRL, H, LITTLE, check, ext_page, extension_message, into_page, press, sidebar_page
+from smokechecks.base import CTRL, H, LITTLE, check, close_sidebar_page, ext_page, extension_message, into_page, press, sidebar_page
 
 
 def little_page(m, handle_part, selector):
@@ -394,3 +394,43 @@ def alone_little_restart(m):
         check("and it can still be kept", (r.get("label") or "").startswith("Keep in "), str(r))
         r = m.js(LITTLE + """await until(() => !popups().length); const w = main(); return {popups: popups().length, here: w.gBrowser.tabs.some(t => url(t).includes("little-restart"))};""")
         check("from there, into your list", r["popups"] == 0 and r["here"], str(r))
+
+
+def alone_screen_zoom(m):
+    # A site's zoom for each screen (screenzoom.js), zoomed as ⌘+ does it (FullZoom). The
+    # test Firefox has one screen, so the second window is put where it has none, and that
+    # window's sidebar says it is on another one there. On localhost, a site no other tab is
+    # on: the zoom is the site's, and would follow every test page.
+    WINDOW = """const {ExtensionParent} = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+      const winId = w => ExtensionParent.apiManager.global.windowTracker.getId(w);
+      const zoomed = () => wins().flatMap(w => w.gBrowser.tabs.filter(t => url(t).includes("zoom-page") && t.linkedPanel && role(w, t) === "live").map(t => Math.round(w.ZoomManager.getZoomForBrowser(t.linkedBrowser) * 100)));
+      const select = async w => { w.focus(); await wait(500); w.gBrowser.selectedTab = w.gBrowser.tabs.find(t => url(t).includes("zoom-page") || (role(w, t) === "ghost" && t.label.startsWith("zoom page"))); await wait(3000); };
+    """
+    page = m.pages.replace("127.0.0.1", "localhost") + "/titled?zoom%20page&zoom-page"
+    r = m.js(H + WINDOW + """const a = main(); a.focus(); await wait(300);
+      let b = other(); if (!b) { b = a.OpenBrowserWindow(); b.__smoke = true; for (let i = 0; i < 100 && !b.gBrowser; i++) await wait(100); await wait(4000); }
+      const t = a.gBrowser.addTrustedTab(args[0], {userContextId: a.gBrowser.selectedTab.userContextId}); a.gBrowser.selectedTab = t; await wait(3000);
+      a.focus(); await wait(500);
+      a.FullZoom.enlarge(); await wait(2000);
+      b.__placeBefore = [b.screenX, b.screenY]; b.moveTo(8000, 100); await wait(1000);
+      return {zoom: zoomed(), b: winId(b), bx: b.screenX};""", page)
+    stored = m.js(H + "return (await storage(args[0], ['screenZoom'])).screenZoom?.localhost ?? null;", EXT_ID)
+    first = list((stored or {}).get("screens", {}).items())
+    check("a site zoomed with ⌘+ is kept for the screen its window is on", r["zoom"] == [110] and stored and stored.get("base") == 1 and len(first) == 1 and abs(first[0][1] - 1.1) < 0.01, f"{r} {stored}")
+
+    # The other window says it is on another screen, around the place it has been moved to.
+    sidebar_page(m, """const p = page.browser.runtime.connect({name: "sidebar"});
+      p.postMessage(page.JSON.parse(JSON.stringify({type: "screen", windowId: args[0], screen: {left: args[1] - 1000, top: 0, width: 4000, height: 2000}}))); await wait(500); p.disconnect(); return 1;""", r["b"], r["bx"])
+    there = m.js(H + WINDOW + "await select(other()); return zoomed();")
+    m.js(H + "const b = other(); b.FullZoom.enlarge(); await wait(300); b.FullZoom.enlarge(); await wait(2000); return 1;")
+    back = m.js(H + WINDOW + "await select(main()); return zoomed();")
+    again = m.js(H + WINDOW + "await select(other()); return zoomed();")
+    check("on a screen the site was not zoomed on it has the zoom it had before", there == [100], str(there))
+    check("each screen gives the site the zoom set there last", back == [110] and again == [120], f"{back} {again}")
+
+    # Back as it was: the zoom you would have set back, on both screens, so the test pages
+    # after this one are not zoomed.
+    m.js(H + WINDOW + """const b = other(); b.FullZoom.reset(); await wait(1500); await select(main()); main().FullZoom.reset(); await wait(1500);
+      await removeWhere((w, t) => url(t).includes("zoom-page")); if (b.__placeBefore) b.moveTo(...b.__placeBefore); main().focus(); await wait(1000); return 1;""")
+    close_sidebar_page(m)
+

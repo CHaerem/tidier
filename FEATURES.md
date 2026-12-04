@@ -138,6 +138,7 @@ part C).
 | Closing a window hands its tabs over | Z | Done | a muted page stays muted; a window reopened with ⇧⌘N comes back in its own space, on its own tab (checked) |
 | A small window for links from other apps ("Little Arc") | A | Done | off until turned on in the settings; checked in the test Firefox; links from real apps and whether the window comes to the front are to be tried on a Mac |
 | Link preview in a floating window ("Glance", "Peek") | Z A | Done | checked: "Open link in" needs no access; ⌥-click needs the optional access to all websites |
+| A site's zoom for each screen (Slack larger on the big screen) | | Done | checked in the test Firefox with a second window said to be on another screen, zoomed as ⌘+ does it; two real screens are to be tried on a Mac |
 | Split view | Z A | No | Firefox has its own; Tidier stays out of its way, and it is checked with placeholders |
 
 ## Command bar and shortcuts

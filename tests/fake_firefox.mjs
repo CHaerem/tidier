@@ -49,6 +49,7 @@ export class FakeFirefox {
     if (values) this.values.set(id, { ...values });
     return t;
   }
+  zoomOf(t) { try { return this.zooms?.[new URL(t.url).hostname] ?? 1; } catch { return 1; } }
   index(t) { return this.wins.get(t.windowId).order.indexOf(t.id); }
   snap(t) { const c = { ...t, index: this.index(t) }; if (c.openerTabId === undefined) delete c.openerTabId; return c; }
   list(windowId) { return this.wins.get(windowId).order.map(id => this.snap(this.tabs.get(id))); }
@@ -103,6 +104,16 @@ export class FakeFirefox {
     b.tabs = {
       TAB_ID_NONE: -1,
       onCreated: ev(), onUpdated: ev(), onRemoved: ev(), onMoved: ev(), onActivated: ev(), onAttached: ev(), onDetached: ev(),
+      // Zoom as Firefox keeps it: per site, so a change goes to every tab of the site, and each
+      // of them hears of it. 0 is the default zoom.
+      onZoomChange: ev(),
+      getZoom: async id => ff.zoomOf(need(id)),
+      setZoom: async (id, zoom) => {
+        const host = new URL(need(id).url).hostname, before = ff.zoomOf(need(id)), now = zoom || 1;
+        (ff.zooms ??= {})[host] = now;
+        ff.log.push(["zoom", id, now]);
+        if (before !== now) for (const t of ff.tabs.values()) if (URL.parse(t.url)?.hostname === host) b.tabs.onZoomChange.fire({ tabId: t.id, oldZoomFactor: before, newZoomFactor: now, zoomSettings: { mode: "automatic", scope: "per-origin" } });
+      },
       sendMessage: () => reject("Could not establish connection. Receiving end does not exist."), // no content script in a page here
       // A script into a page: refused unless the test lets it in (ff.scriptable), as Firefox
       // refuses without activeTab or the access to the site. What ran is in ff.pageScripts.

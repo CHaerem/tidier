@@ -89,6 +89,7 @@
       "sync.js",
       "sidebar-view.js",
       "sounds.js",
+      "screenzoom.js",
       "news.js",
       "archivelist.js",
       "archive.js",

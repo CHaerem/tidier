@@ -742,6 +742,21 @@ An essential can have a `name` (e.g. "Jira"), and so can a saved tab, set with R
 the tab menu (`tabnames.js`). The sidebar and unloaded copies show it instead of the page
 title, and clearing it gives the page's title back.
 
+## A site's zoom for each screen
+
+Firefox keeps a page's zoom per site, the same on every screen. Screens of different sizes
+want different zooms (Slack larger on a big screen than on the laptop's), and since a page is
+loaded once and comes into the window you use, a zoom per screen is what a zoom per window
+would be. So what you set with ⌘+ and ⌘− (or ⌘0) is kept for the site and the screen its
+window is on, and set again whenever a tab of that site is selected in a window on that
+screen (`screenzoom.js`). On a screen you have not zoomed the site on, it has the zoom it had
+before you first did; a site you have never zoomed is left to Firefox. Nothing to turn on.
+
+Firefox says where a window is but nothing of the screens, so each sidebar says which screen
+its window is on (`sidebar/screen.js`), and a window is on the screen that holds its middle.
+An extension can only zoom the whole site, as Firefox does: the site's other tabs follow,
+which with one loaded copy of each page is what you see anyway.
+
 ## Links from other apps
 
 Firefox gives a link from outside (Slack, Mail, …) no container, unless a visible tab is
@@ -772,6 +787,15 @@ extensions.
   address, a link dropped into a folder that redirects) shows the stroke of a tab that has
   left its address every time it is opened. *Save this address* in its menu, once, makes
   where it ends up the saved page.
+- A call in a web app (a Slack huddle) that picks the wrong microphone, camera or
+  speakers, and lists them without names, is Firefox, not the space: Firefox tells a page
+  the names of your devices only while it uses one, or once the site has the permission
+  for good, and only then are the device ids the same from one start of Firefox to the
+  next, so the device the app saved is the one it finds again. Slack reads the list before
+  it starts the call (Teams starts the microphone first). Allow the camera and microphone
+  for the site for good once (the camera icon in the address bar, or *Remember this
+  decision* when Firefox asks), then choose the devices in the app again. It holds in
+  every space: Firefox keeps a site's permissions apart from its containers.
 
 ## Performance
 
@@ -1003,6 +1027,7 @@ Not guaranteed:
 - `quiet.js`, `sidebar/note.js` – the quiet line, Undo and Clear.
 - `tabnames.js`, `sidebar/renamekept.js` – names of your own for essentials and saved tabs.
 - `sounds.js`, `sidebar/sound.js` – where sound comes from.
+- `screenzoom.js`, `sidebar/screen.js` – a site's zoom for each screen.
 - `news.js`, `sidebar/news.js` – a still dot when a page in the background has news.
 - `littlewindow.js`, `peek.js`, `sidebar/littlewindow.js`, `settings/littlewindow.js` – the
   small window for links from other apps, "Open link in", and ⌥-click.
