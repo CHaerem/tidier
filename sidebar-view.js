@@ -278,6 +278,8 @@ browser.runtime.onConnect.addListener(port => {
       sidebarPorts.get(windowId).add(port);
       sidebarHere(windowId); // aftermove.js
       viewSoon(windowId);
+    } else if (msg.type === "screen") {
+      screenSeen(msg.windowId, msg.screen); // screenzoom.js; said as the page starts, maybe before its hello
     } else if (windowId === null) {
       return;
     } else if (msg.type === "trace") {
