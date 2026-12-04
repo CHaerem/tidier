@@ -772,6 +772,15 @@ extensions.
   address, a link dropped into a folder that redirects) shows the stroke of a tab that has
   left its address every time it is opened. *Save this address* in its menu, once, makes
   where it ends up the saved page.
+- A call in a web app (a Slack huddle) that picks the wrong microphone, camera or
+  speakers, and lists them without names, is Firefox, not the space: Firefox tells a page
+  the names of your devices only while it uses one, or once the site has the permission
+  for good, and only then are the device ids the same from one start of Firefox to the
+  next, so the device the app saved is the one it finds again. Slack reads the list before
+  it starts the call (Teams starts the microphone first). Allow the camera and microphone
+  for the site for good once (the camera icon in the address bar, or *Remember this
+  decision* when Firefox asks), then choose the devices in the app again. It holds in
+  every space: Firefox keeps a site's permissions apart from its containers.
 
 ## Performance
 
