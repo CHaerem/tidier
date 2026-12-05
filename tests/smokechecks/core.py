@@ -586,13 +586,14 @@ def shortcuts(m):
     time.sleep(1.2)
     after = m.js(H + "const S = main().SidebarController; return [S.isOpen, S.currentID];")
     check("⌘B leaves Tidier in the sidebar", after == [True, before] and "6844a953" in (before or ""), f"{before} -> {after}")
-    look = H + """const d = main().document;
-      return [Math.round(d.getElementById("tabbrowser-tabbox").getBoundingClientRect().left), Math.round(d.getElementById("navigator-toolbox").getBoundingClientRect().right)];"""
+    # Compact mode is each window's own (compact.js): the other window, if there is one, stays as it is.
+    look = H + """const at = w => { const d = w.document; return [Math.round(d.getElementById("tabbrowser-tabbox").getBoundingClientRect().left), Math.round(d.getElementById("navigator-toolbox").getBoundingClientRect().right)]; };
+      main().focus(); return [at(main()), other() ? at(other()) : null];"""
     start = m.js(look)
     press(m, "s", CMD); time.sleep(1.2); compact = m.js(look)
     press(m, "s", CMD); time.sleep(1.2); back = m.js(look)
-    check("⌘S switches compact mode on (sidebar and toolbar hidden, page full width) and off",
-          compact[0] < 20 and compact[1] <= 0 and back == start, f"start {start}, ⌘S {compact}, ⌘S again {back}")
+    check("⌘S switches compact mode on (sidebar and toolbar hidden, page full width) and off, in its own window only",
+          compact[0][0] < 20 and compact[0][1] <= 0 and compact[1] == start[1] and back == start, f"start {start}, ⌘S {compact}, ⌘S again {back}")
 
 
 def look(m):
