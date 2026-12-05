@@ -150,9 +150,16 @@ const firefoxKeysCleared = browser.storage.managed.get("firefoxKeys").then(({ fi
 
 // Whether Firefox still has this key for itself, as far as Tidier can know: one of its own
 // that about:keyboard has not been told to clear or move. Only on a Mac, where these are known.
+// A key of Firefox's that about:keyboard has moved onto this one counts too: the dotfiles
+// once moved the bookmarks toolbar's onto ⌘S (compact mode before compact.js).
+const MOVED_MODIFIERS = { accel: "Command", shift: "Shift", alt: "Alt", control: "MacCtrl" };
 async function firefoxHasKey(shortcut, os) {
   const id = keyId(shortcut, os);
-  if (os !== "mac" || !shortcut || !(FIREFOX_KEYS[id] || FIREFOX_KEY_IDS[id])) return false;
+  if (os !== "mac" || !shortcut) return false;
+  const moved = Object.values(await firefoxKeysCleared).some(k => typeof k?.key === "string" && k.key &&
+    keyId([...String(k.modifiers ?? "").split(/[\s,]+/).filter(Boolean).map(m => MOVED_MODIFIERS[m] ?? m), k.key.toUpperCase()].join("+"), os) === id);
+  if (moved) return true;
+  if (!(FIREFOX_KEYS[id] || FIREFOX_KEY_IDS[id])) return false;
   const known = FIREFOX_KEY_IDS[id];
   return !(known && Object.hasOwn(await firefoxKeysCleared, known));
 }

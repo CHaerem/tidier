@@ -106,9 +106,14 @@ const FIREFOX_LOOK = {
     edge: "rgba(63, 62, 66, 0.5)", sidebar: "rgb(28, 27, 34)",
   },
 };
-function themeFor(frame, scheme) {
+// A compact window (compact.js) has an empty picture for its frame: Firefox marks a window
+// whose theme has one ([lwtheme-image]), and that mark is what the dotfiles' stylesheet sees.
+// Firefox draws it at the frame's top right, where an empty one shows nothing.
+const EMPTY_PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
+function themeFor(frame, scheme, compact = false) {
   const f = FIREFOX_LOOK[scheme];
   return {
+    ...(compact ? { images: { theme_frame: EMPTY_PICTURE } } : {}),
     colors: {
       frame, frame_inactive: frame,
       tab_background_text: f.tabs, toolbar_text: f.text, bookmark_text: f.text, icons: f.icons, icons_attention: f.accent,
@@ -131,25 +136,26 @@ function themeFor(frame, scheme) {
 // and with nothing happening Tidier must do nothing.
 const darkScheme = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
 const schemeNow = () => (darkScheme?.matches ? "dark" : "light");
-const tintShown = new Map(); // windowId -> the frame colour its theme has
+const tintShown = new Map(); // windowId -> the frame colour its theme has, and " compact" for a compact window
+const lookOf = (frame, compact) => (frame ? frame + (compact ? " compact" : "") : null);
 browser.windows.onRemoved.addListener(windowId => tintShown.delete(windowId));
 async function tintWindow(windowId, space) {
   if (!browser.theme?.update) return;
   const colour = space && spaceColour(space, await containerColour(space));
-  const frame = colour ? tintsOf(colour)[schemeNow()] : null;
-  if (tintShown.get(windowId) === frame) return;
-  tintShown.set(windowId, frame);
+  const frame = colour ? tintsOf(colour)[schemeNow()] : null, compact = await isCompact(windowId); // compact.js
+  if (tintShown.get(windowId) === lookOf(frame, compact)) return;
+  tintShown.set(windowId, lookOf(frame, compact));
   // A private window's tabs are none of Tidier's, and it keeps Firefox's own look for them.
   if ((await browser.windows.get(windowId).catch(() => null))?.incognito !== false) return;
   // A window with no space (no containers at all) has Firefox's own look.
-  if (frame) await browser.theme.update(windowId, themeFor(frame, schemeNow())).catch(() => tintShown.delete(windowId));
+  if (frame) await browser.theme.update(windowId, themeFor(frame, schemeNow(), compact)).catch(() => tintShown.delete(windowId));
   else await browser.theme.reset(windowId).catch(() => {});
 }
 // A theme put on a window by something else (another add-on, Firefox's own when you choose
 // one) takes the space's tint away: it is given back. Tidier's own updates come here too,
-// and are known by their frame.
+// and are known by their frame (and the empty picture of a compact window).
 browser.theme?.onUpdated?.addListener(({ theme, windowId }) => {
-  if (windowId === undefined || !tintShown.has(windowId) || theme?.colors?.frame === tintShown.get(windowId)) return;
+  if (windowId === undefined || !tintShown.has(windowId) || lookOf(theme?.colors?.frame, !!theme?.images?.theme_frame) === tintShown.get(windowId)) return;
   tintShown.delete(windowId);
   if (activeSpace.has(windowId)) tintWindow(windowId, activeSpace.get(windowId)).catch(noteError);
 });

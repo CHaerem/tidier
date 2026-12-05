@@ -241,8 +241,14 @@ be done, in order, is in [PLAN.md](PLAN.md).
    tabs* in the menus and the command bar takes all of today's tabs but the one you are on,
    as it is named.
 
-Compact mode and the window's look are set up in the dotfiles (`userChrome.css`, Firefox
-settings, `about:keyboard`). Switching to a tab in another window needs no command: every
+Compact mode is each window's own: ⌘S (`compact.js`) hides that window's sidebar and toolbar,
+which come over the page when the pointer reaches the window's left edge, and it is kept with
+the window over a restart. Firefox has nothing per window that a stylesheet can see and an
+extension can set but the window's theme, so a compact window's theme has an empty picture
+for the frame, which Firefox marks on the window (`[lwtheme-image]`); the dotfiles'
+`userChrome.css` draws compact mode on that mark. (It used to be Firefox's bookmarks toolbar,
+one setting for every window.) The window's look is set up in the dotfiles too
+(`userChrome.css`, Firefox settings, `about:keyboard`). Switching to a tab in another window needs no command: every
 tab is in every window. Tidier gives its keys itself, once, and they are changed in the
 settings page's Keys section.
 
@@ -1019,6 +1025,7 @@ Not guaranteed:
 - `spaceactions.js`, `sidebar/spacemenu.js` – a space's menu and what it does (rename,
   unload, clear).
 - `spacelook.js` – a space's colour, and each window tinted in it.
+- `compact.js` – compact mode for each window, carried by its theme.
 - `fullscreen.js`, `settings/fullscreen.js` – a page in its own fullscreen stays in its window.
 - `newtabs.js`, `sidebar/newtab.js` – one place for new tabs.
 - `safemoves.js`, `sidebar/reconnect.js` – moves to another space that cannot lose

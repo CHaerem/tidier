@@ -75,7 +75,10 @@ const COMMANDS = [
   { name: "previous-space", label: "Previous space", key: "Ctrl+MacCtrl+Left", action: inQueue(w => stepSpace(w, -1)) },
   { name: "toggle-essential", label: "Make this tab an essential, or not", key: "Ctrl+D", action: oncePerPress(toggleEssential) },
   { name: "new-folder", label: "New folder", key: "Ctrl+Alt+N", action: oncePerPress(newFolderHere) },
-  // Without a sidebar a window has no list of tabs at all: a key to bring it back. ⌘S, Arc's, is compact mode in the dotfiles.
+  // ⌘S, Arc's: compact mode for this window (compact.js). Firefox's ⌘S must be cleared for it,
+  // and the dotfiles' about:keyboard (customKeys.json) does so.
+  { name: "compact", label: "Hide this window's sidebar and toolbar, or show them (compact mode)", key: "Ctrl+S", action: oncePerPress(toggleCompact) },
+  // Without a sidebar a window has no list of tabs at all: a key to bring it back.
   { name: "_execute_sidebar_action", label: "Show or hide Tidier's sidebar", key: "MacCtrl+Shift+S", action: () => browser.sidebarAction.toggle() },
   { name: "copy-url", label: "Copy the address of the current tab", key: "Ctrl+Shift+C", action: copyUrl, always: true },
   // ⌘, is Firefox's own settings, so Tidier's are next to it. In any window, as the gear by the spaces is.
