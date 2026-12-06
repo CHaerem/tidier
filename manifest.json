@@ -71,6 +71,7 @@
       "rulematch.js",
       "spaces.js",
       "spacelook.js",
+      "compact.js",
       "spaceactions.js",
       "newtabs.js",
       "ownfolders.js",
@@ -113,6 +114,7 @@
       "description": "Copy the address of the current tab"
     },
     "_execute_sidebar_action": { "description": "Show or hide Tidier's sidebar" },
+    "compact": { "description": "Hide this window's sidebar and toolbar, or show them (compact mode)" },
     "space-1": { "description": "Go to the first space" },
     "space-2": { "description": "Go to the second space" },
     "space-3": { "description": "Go to the third space" },

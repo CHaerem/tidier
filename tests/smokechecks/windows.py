@@ -397,7 +397,8 @@ def alone_little_restart(m):
 
 
 def alone_screen_zoom(m):
-    # A site's zoom for each screen (screenzoom.js), zoomed as ⌘+ does it (FullZoom). The
+    # A site's zoom for each screen (screenzoom.js), zoomed as ⌘+ does it (FullZoom, which
+    # Nightly wants told the browser, as its own ⌘+ does; release Firefox takes none). The
     # test Firefox has one screen, so the second window is put where it has none, and that
     # window's sidebar says it is on another one there. On localhost, a site no other tab is
     # on: the zoom is the site's, and would follow every test page.
@@ -411,7 +412,7 @@ def alone_screen_zoom(m):
       let b = other(); if (!b) { b = a.OpenBrowserWindow(); b.__smoke = true; for (let i = 0; i < 100 && !b.gBrowser; i++) await wait(100); await wait(4000); }
       const t = a.gBrowser.addTrustedTab(args[0], {userContextId: a.gBrowser.selectedTab.userContextId}); a.gBrowser.selectedTab = t; await wait(3000);
       a.focus(); await wait(500);
-      a.FullZoom.enlarge(); await wait(2000);
+      a.FullZoom.enlarge(a.gBrowser.selectedBrowser); await wait(2000);
       b.__placeBefore = [b.screenX, b.screenY]; b.moveTo(8000, 100); await wait(1000);
       return {zoom: zoomed(), b: winId(b), bx: b.screenX};""", page)
     stored = m.js(H + "return (await storage(args[0], ['screenZoom'])).screenZoom?.localhost ?? null;", EXT_ID)
@@ -422,7 +423,7 @@ def alone_screen_zoom(m):
     sidebar_page(m, """const p = page.browser.runtime.connect({name: "sidebar"});
       p.postMessage(page.JSON.parse(JSON.stringify({type: "screen", windowId: args[0], screen: {left: args[1] - 1000, top: 0, width: 4000, height: 2000}}))); await wait(500); p.disconnect(); return 1;""", r["b"], r["bx"])
     there = m.js(H + WINDOW + "await select(other()); return zoomed();")
-    m.js(H + "const b = other(); b.FullZoom.enlarge(); await wait(300); b.FullZoom.enlarge(); await wait(2000); return 1;")
+    m.js(H + "const b = other(); b.FullZoom.enlarge(b.gBrowser.selectedBrowser); await wait(300); b.FullZoom.enlarge(b.gBrowser.selectedBrowser); await wait(2000); return 1;")
     back = m.js(H + WINDOW + "await select(main()); return zoomed();")
     again = m.js(H + WINDOW + "await select(other()); return zoomed();")
     check("on a screen the site was not zoomed on it has the zoom it had before", there == [100], str(there))
@@ -430,7 +431,7 @@ def alone_screen_zoom(m):
 
     # Back as it was: the zoom you would have set back, on both screens, so the test pages
     # after this one are not zoomed.
-    m.js(H + WINDOW + """const b = other(); b.FullZoom.reset(); await wait(1500); await select(main()); main().FullZoom.reset(); await wait(1500);
+    m.js(H + WINDOW + """const b = other(); b.FullZoom.reset(b.gBrowser.selectedBrowser); await wait(1500); await select(main()); main().FullZoom.reset(main().gBrowser.selectedBrowser); await wait(1500);
       await removeWhere((w, t) => url(t).includes("zoom-page")); if (b.__placeBefore) b.moveTo(...b.__placeBefore); main().focus(); await wait(1000); return 1;""")
     close_sidebar_page(m)
 
