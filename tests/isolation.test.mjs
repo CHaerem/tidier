@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { FakeFirefox, wait, GHOST } from "./fake_firefox.mjs";
 
 const NONE = "firefox-default", A = "firefox-container-1", B = "firefox-container-2", C = "firefox-container-3";
@@ -885,4 +886,20 @@ test("no two scripts of the settings page define the same top-level name", () =>
     }
   }
   assert.deepEqual(twice, []);
+});
+
+test("the command bar's table gets its rows also when storage answers before the bar's script has run", () => {
+  // Nightly (December 2026) answered storage before every background script had run, and
+  // startIsolation then found no BAR_COMMANDS yet: it waits for the page's load instead.
+  const source = readFileSync(new URL("../isolation.js", import.meta.url), "utf8");
+  const start = source.indexOf("function addToCommandBar() {"), end = source.indexOf("\n}\n", start) + 2;
+  const listeners = [];
+  const page = vm.createContext({ addEventListener: (type, f, opts) => listeners.push([type, f, opts]) });
+  page.globalThis = page;
+  vm.runInContext(source.slice(start, end), page);
+  assert.doesNotThrow(() => vm.runInContext("addToCommandBar()", page));
+  assert.deepEqual(listeners.map(([type, , opts]) => [type, opts?.once]), [["load", true]]);
+  vm.runInContext("var BAR_COMMANDS = [{ name: 'new-tab' }]", page);
+  listeners[0][1]();
+  assert.deepEqual([...vm.runInContext("BAR_COMMANDS.map(c => c.name)", page)], ["new-tab", "clear-site-cookies", "copy-to-space"]);
 });
