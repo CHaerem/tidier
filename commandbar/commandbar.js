@@ -103,7 +103,10 @@ function rowsNow() {
   if (step?.kind === "engine") return engineSearchRow(engines, step.row.engine, text);
   if (step?.kind === "repo") return repoRows(step.row.repo, text, [...(data?.items ?? []), ...found]);
   if (!data) return addressFrom(text) || shortcutIn(text, engines) ? resultsFor(text, [], { engine, engines }) : [];
-  return resultsFor(text, [...data.items, ...found], { tail: text.trim() ? askRow() : [], engine, engines, spaces: data.spaces, space: data.space });
+  const rows = resultsFor(text, [...data.items, ...found], { tail: text.trim() ? askRow() : [], engine, engines, spaces: data.spaces, space: data.space });
+  // "tidier#26": that pull request first, the tab you have of it or its page (repos.js).
+  const jump = repoNumberRow(text, data.items);
+  return jump ? makeRoom([jump, ...rows.filter(r => r.id !== jump.id)]) : rows;
 }
 
 // After the title: where it is (the space in words when it is not this one), what it is
@@ -121,6 +124,7 @@ function second(row) {
   if (KIND_WORD[row.kind]) parts.push(row.kind === "closed" && row.why === "archived" ? "archived" : KIND_WORD[row.kind]);
   if (row.kind === "archived") parts.push(row.why === "closed" ? "closed" : "archived");
   if (row.note) parts.push(row.note);
+  if (prNote(row)) parts.push(prNote(row)); // a pull request in a live folder: what it waits for (repos.js)
   if (!parts.length) return null;
   const e = el("span", "site", parts.join(" · "));
   if (elsewhere) { const dot = el("span", "dot"); dot.style.setProperty("--color", elsewhere.color); e.prepend(dot); }
@@ -272,7 +276,7 @@ function startStep(row, kind) {
 function startScope(row) {
   step = { row, kind: row.kind, text: field.value };
   field.value = "";
-  field.placeholder = row.kind === "repo" ? "Go to a part of it, or search its code" : row.title;
+  field.placeholder = row.kind === "repo" ? "A part of it, a pull request's number, or words to search for" : row.title;
   stepLine.textContent = row.title;
   stepLine.hidden = false;
   what.dataset.icon = row.kind === "repo" ? "repo" : "search";

@@ -3,8 +3,9 @@
 // (commandbar/repos.js).
 //
 // The helper finds them (repos() in native/github-prs.py, with your own gh login): those of
-// the pull requests you were in on lately, the ones waiting for your review first. Nothing
-// to set up, and nothing on a machine without the helper.
+// the pull requests you were in on lately, the ones waiting for your review first, then your
+// own you pushed to lately. Nothing to set up. Those you have pages of in your tabs come
+// after them (withReposOfTabs), also on a machine without the helper.
 //
 // Asked only when the bar opens, and then at most once a quarter of an hour, after it has
 // opened: the bar shows what was found the time before, at once. With nothing happening,
@@ -32,6 +33,27 @@ function askGithubRepos(kept) {
     return browser.storage.local.set({ [GITHUB_REPOS]: { at: Date.now(), items } });
   }).catch(noteError).finally(() => { reposAsking = null; });
   return reposAsking;
+}
+
+// Also the repositories you have a page of open, kept or archived, after the helper's: one
+// you push to directly has no pull requests for the helper to find it by, and a machine
+// without the helper still has these. github.com's own pages (settings, notifications, a
+// search) are no repository.
+const GITHUB_REPO_PAGE = /^https:\/\/github\.com\/([A-Za-z0-9-]+\/[\w.-]+)(?:[/?#]|$)/;
+const GITHUB_NOT_OWNERS = new Set(["about", "account", "apps", "codespaces", "collections", "copilot", "customer-stories", "dashboard",
+  "enterprise", "events", "explore", "features", "issues", "login", "marketplace", "new", "notifications", "orgs", "organizations",
+  "pricing", "pulls", "readme", "search", "security", "settings", "site", "sponsors", "team", "topics", "trending", "users"]);
+const MOST_REPOS = 50;
+function withReposOfTabs(repos, items) {
+  const known = new Set(repos.map(r => r.repo.toLowerCase())), more = [];
+  // The page used last first, so the repository you were just in is kept when there are many.
+  for (const i of [...items].sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0))) {
+    const repo = GITHUB_REPO_PAGE.exec(i?.url ?? "")?.[1]?.replace(/\.git$/, "");
+    if (!repo || !REPO_NAME.test(repo) || GITHUB_NOT_OWNERS.has(repo.split("/")[0].toLowerCase()) || known.has(repo.toLowerCase())) continue;
+    known.add(repo.toLowerCase());
+    more.push({ repo, waiting: 0 });
+  }
+  return [...repos, ...more].slice(0, MOST_REPOS);
 }
 
 // As the bar lists them: a row per repository, the waiting count after its name.
