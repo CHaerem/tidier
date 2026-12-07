@@ -283,15 +283,25 @@ requests wait for your review (*acme/app · 2 to review*, with the review mark a
 and opens its list of pull requests. The host finds them itself, with nothing to set up:
 the repositories of the pull requests you were in on in the last 90 days (wrote, reviewed,
 were asked for, commented on) and of those waiting for your review now, these first, then
-by how much happens there (`repos()` in `native/github-prs.py`; at most 30). GitHub has no
-list of "your" repositories in an organisation of hundreds; what you touch is what you are
-responsible for. The words narrow it as for any folder (`org:acme`). The command bar has
-them too (`githubrepos.js`, `commandbar/repos.js`): a part of a name finds one, Enter goes
-there, and ⇥ goes into it: its pull requests, those waiting for your review, issues, Actions
-and code as rows, what you type finds those and the tabs you have open in it, and the last
-row searches its code. The bar asks the host when it opens, at most once a quarter of an
-hour, and shows what it found the time before, so it never waits; a machine without the host
-has none. A host from before this answers no repositories: `git pull` where it is installed.
+by how much happens there, and after them your own you pushed to in those 90 days, as one
+you push to directly has no pull requests (`repos()` in `native/github-prs.py`; at most 30).
+GitHub has no list of "your" repositories in an organisation of hundreds; what you touch is
+what you are responsible for. The words narrow it as for any folder (`org:acme`), and then
+your own are left out, since words cannot narrow that list. The command bar has them too
+(`githubrepos.js`, `commandbar/repos.js`), and after them every repository you have a page of
+among your tabs, kept or archived, also on a machine without the host: a part of a name finds
+one, Enter goes there, and ⇥ goes into it. Inside, its pull requests, those waiting for your
+review, issues, Actions and code are rows, and with nothing typed its open pull requests from
+your live folders follow them, those waiting for your review first, then your own that
+something stops (failing checks, a conflict), drafts last. What you type finds those and the
+tabs you have open in it, a number (`12` or `#12`) goes to that pull request or issue (the tab
+you have of it, or its page), and the last two rows search its pull requests (merged and
+closed ones too) and its code. In the bar itself, `tidier#26` goes to pull request 26 of your
+repository named so (or whose name starts so; `owner/name#26` for any repository), and a
+pull request from a live folder says after its title what it waits for, as its icon in the
+sidebar does. The bar asks the host when it opens, at most once a quarter of an
+hour, and shows what it found the time before, so it never waits. A host from before this
+answers no repositories, or not your own: `git pull` where it is installed.
 
 An entry with `"what": "issues"` beside its search is a folder of issues. An entry with
 `"feed"` (the feed's address) in place of a search is a folder of that feed's newest

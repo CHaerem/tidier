@@ -1662,9 +1662,81 @@ test("inside a repository: its parts, what you have open in it, and a search of 
   const open = tab("Fix rounding #12", { url: "https://github.com/acme/billing-api/pull/12" });
   const elsewhere = tab("Fix rounding elsewhere", { url: "https://github.com/acme/other/pull/3" });
   const rows = ctxR.repoRows("acme/billing-api", "rounding", [open, elsewhere], NOW);
-  assert.deepEqual([...rows].map(r => r.title), ["Fix rounding #12", "Search acme/billing-api for “rounding”"]);
+  assert.deepEqual([...rows].map(r => r.title), ["Fix rounding #12", "Pull requests in acme/billing-api with “rounding”", "Search the code of acme/billing-api for “rounding”"]);
+  assert.equal(rows.at(-2).url, "https://github.com/acme/billing-api/pulls?q=is%3Apr%20rounding", "merged and closed ones too");
   assert.equal(rows.at(-1).url, "https://github.com/search?q=repo%3Aacme%2Fbilling-api%20rounding&type=code");
   assert.equal(ctxR.repoRows("acme/billing-api", "act", [], NOW)[0].title, "Actions");
+});
+
+const reposContext = () => {
+  const ctxR = vm.createContext({ URL, encodeURIComponent });
+  for (const file of ["engines.js", "rank.js", "repos.js"]) vm.runInContext(readFileSync(new URL("../commandbar/" + file, import.meta.url), "utf8"), ctxR);
+  return ctxR;
+};
+const pr = (repo, n, title, more = {}) => tab(`${repo.split("/")[1]}#${n} ${title}`, { url: `https://github.com/${repo}/pull/${n}`, ...more });
+
+test("inside a repository with nothing typed: its parts, then its open pull requests, what waits for you first", () => {
+  const { repoRows } = reposContext();
+  const items = [
+    pr("acme/app", 3, "Draft work", { pr: "draft", lastUsed: NOW }),
+    pr("acme/app", 4, "Plain", { pr: "open", lastUsed: NOW - 60e3 }),
+    pr("acme/app", 5, "Please look", { pr: "review", lastUsed: NOW - 3600e3 }),
+    pr("acme/app", 5, "Please look", { id: "the same in another folder", pr: "review" }),
+    pr("acme/app", 6, "Red", { pr: "failing", lastUsed: NOW - 7200e3 }),
+    pr("acme/other", 7, "Not this one", { pr: "review" }),
+    tab("The repository's front page", { url: "https://github.com/acme/app" }),
+  ];
+  assert.deepEqual([...repoRows("acme/app", "", items, NOW)].map(r => r.title), [
+    "Pull requests", "Waiting for your review", "Issues", "Actions", "Code",
+    "app#5 Please look", "app#6 Red", "app#4 Plain", "app#3 Draft work",
+  ]);
+});
+
+test("inside a repository, a number goes to that pull request: the tab you have of it, or its page", () => {
+  const { repoRows } = reposContext();
+  const open = pr("acme/app", 12, "Fix rounding");
+  assert.deepEqual([...repoRows("acme/app", "12", [open], NOW)].map(r => r.id), [open.id]);
+  const [page] = repoRows("acme/app", "#120", [open], NOW);
+  assert.deepEqual([page.kind, page.title, page.url], ["address", "#120", "https://github.com/acme/app/pull/120"]);
+  assert.equal(repoRows("acme/app", "1200", [tab("x", { url: "https://github.com/acme/app/pull/120" })], NOW)[0].url, "https://github.com/acme/app/pull/1200", "not one that only starts so");
+});
+
+test("tidier#26 in the bar itself: that pull request of your repository named so, first", () => {
+  const { repoNumberRow } = reposContext();
+  const repo = name => ({ kind: "repo", id: `repo:${name}`, title: name, repo: name, url: `https://github.com/${name}` });
+  const items = [repo("CHaerem/tidier-old"), repo("CHaerem/tidier"), repo("acme/homelab-tools")];
+  assert.equal(repoNumberRow("tidier#26", items).url, "https://github.com/CHaerem/tidier/pull/26", "the one named so before one that starts so");
+  assert.equal(repoNumberRow("Tidier#26", items).title, "Go to CHaerem/tidier#26");
+  assert.equal(repoNumberRow("homelab#283", items).url, "https://github.com/acme/homelab-tools/pull/283", "else one whose name starts so");
+  assert.equal(repoNumberRow("someone/else#4", items).url, "https://github.com/someone/else/pull/4", "with its owner, any repository");
+  const open = pr("CHaerem/tidier", 26, "Compact mode");
+  assert.equal(repoNumberRow("tidier#26", [...items, open]).id, open.id, "the tab you have of it");
+  for (const text of ["nothing#3", "tidier 26", "tidier#", "#26", "a/b/c#1", "../x#1", "tidier#26 more"]) assert.equal(repoNumberRow(text, items), null, text);
+});
+
+test("a pull request from a live folder says in the bar what it waits for", () => {
+  const { prNote } = reposContext();
+  assert.equal(prNote({ pr: "review" }), "waits for your review");
+  assert.equal(prNote({ pr: "failing" }), "checks fail");
+  for (const pr of ["open", "issue", "feed", undefined]) assert.equal(prNote({ pr }), null, String(pr));
+});
+
+test("the bar also has the repositories you have pages of, after the helper's, and none of github.com's own pages", () => {
+  const ctxG = vm.createContext({ LIVE_REFRESH_MINUTES: 15 });
+  vm.runInContext(readFileSync(new URL("../githubrepos.js", import.meta.url), "utf8"), ctxG);
+  const page = (url, lastUsed = NOW) => ({ kind: "tab", url, lastUsed });
+  const got = ctxG.withReposOfTabs([{ repo: "acme/app", waiting: 2 }], [
+    page("https://github.com/CHaerem/dotfiles/blob/main/README.md", NOW - 3600e3),
+    page("https://github.com/ACME/App/pull/3"),
+    page("https://github.com/CHaerem/tidier"),
+    page("https://github.com/notifications?query=x"),
+    page("https://github.com/settings/profile"),
+    page("https://github.com/orgs/acme/repositories"),
+    page("https://github.com/CHaerem"),
+    page("https://gitlab.com/a/b"),
+    page("https://github.com/CHaerem/tidier.git"),
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(got)), [{ repo: "acme/app", waiting: 2 }, { repo: "CHaerem/tidier", waiting: 0 }, { repo: "CHaerem/dotfiles", waiting: 0 }]);
 });
 
 test("the bar has your repositories from the helper, asked at most once a quarter of an hour, and never waits for it", async () => {

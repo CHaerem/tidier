@@ -277,6 +277,31 @@ class Host(unittest.TestCase):
         self.answers({"by_words": {"involves:@me": {"incomplete": True, "repos": []}}, "search": {"incomplete": False, "repos": []}})
         self.assertEqual(self.ask({"ask": {"search": "", "what": "repos"}}), {"error": "GitHub's search answered with only part of the result"})
 
+    def test_with_no_words_your_own_repositories_pushed_to_lately_come_after_those_of_your_pull_requests(self):
+        import time
+        lately, long_ago = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "2001-01-01T00:00:00Z"
+        self.answers({"by_words": {
+            "involves:@me": {"incomplete": False, "repos": ["me/site", "acme/app"]},
+            "review-requested:@me": {"incomplete": False, "repos": ["acme/app"]},
+            "user/repos": [{"repo": "me/dotfiles", "pushed": lately}, {"repo": "me/site", "pushed": lately},
+                           {"repo": "me/old", "pushed": long_ago}, {"repo": "../etc", "pushed": lately}, "nonsense"],
+        }})
+        got = self.ask({"ask": {"search": "", "what": "repos"}})
+        self.assertEqual([(i["repo"], i["waiting"]) for i in got["items"]], [("acme/app", 1), ("me/site", 0), ("me/dotfiles", 0)])
+        self.assertTrue(any("affiliation=owner" in a for a in self.asked()[-1]), "your own alone")
+        # Words narrow the searches, and cannot narrow that list: it is left out.
+        os.remove(os.path.join(self.bin, "asked.jsonl"))
+        got = self.ask({"ask": {"search": "org:acme", "what": "repos"}})
+        self.assertEqual([i["repo"] for i in got["items"]], ["acme/app", "me/site"])
+        self.assertFalse(any("user/repos" in a for asked in self.asked() for a in asked))
+        # GitHub not answering that question leaves the rest as it is.
+        self.answers({"by_words": {
+            "involves:@me": {"incomplete": False, "repos": ["acme/app"]},
+            "review-requested:@me": {"incomplete": False, "repos": []},
+            "user/repos": {"message": "Bad credentials"},
+        }})
+        self.assertEqual([i["repo"] for i in self.ask({"ask": {"search": "", "what": "repos"}})["items"]], ["acme/app"])
+
     def test_a_folder_of_the_extensions_own_is_the_same_search_with_only_what_narrows(self):
         # No file at all: the folder is set up on Tidier's settings page, and described in the question.
         self.answers({"search": {"incomplete": False, "items": [

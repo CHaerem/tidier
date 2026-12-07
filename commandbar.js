@@ -590,6 +590,7 @@ async function barTabItems(ctx) {
     items.push({
       kind: "tab", id: `tab:${key}`, key, title: entry.name || entry.title || entry.url, url: entry.url, icon: iconForView({ cookieStoreId: entry.cookieStoreId }, entry),
       space: entry.cookieStoreId, here: here(entry.cookieStoreId), lastUsed: Math.max(used || 0, entry.added || 0), current: reps.some(t => t.id === ctx.tab?.id),
+      ...(entry.liveFolder && entry.pr ? { pr: entry.pr } : {}), // what a live folder's pull request waits for (livefolders.js)
     });
   }
   const pinned = tabs.filter(t => t.pinned);
@@ -661,7 +662,7 @@ async function barSnapshot(bar) {
   return {
     pressedAt: bar.pressedAt, space: ctx.space, color: space?.color ?? null, asked: !!stored[BAR_ASKED],
     spaces: ctx.spaces.map(s => ({ id: s.id, name: s.name, color: s.color })),
-    items: [...tabs, ...closed, ...archived.filter(a => !closedUrls.has(a.url)), ...barCommandRows(ctx, uses, shortcuts, os), ...githubRepoItems(repos)],
+    items: [...tabs, ...closed, ...archived.filter(a => !closedUrls.has(a.url)), ...barCommandRows(ctx, uses, shortcuts, os), ...githubRepoItems(withReposOfTabs(repos, [...tabs, ...archived]))],
   };
 }
 

@@ -57,6 +57,9 @@ RECENT = "is:pr involves:@me archived:false updated:>={since}"
 WAITING = "is:open is:pr archived:false review-requested:@me"
 REPO_NAME = r"[A-Za-z0-9-]+/(?!\.\.?$)[\w.-]+"  # an owner, and a name that is no folder of a path
 REPOS_JQ = '{incomplete: .incomplete_results, repos: [.items[] | .repository_url | split("/") | .[-2:] | join("/")]}'
+# And your own you pushed to lately, after those: one you push to directly (no pull requests)
+# is still one you work in. Your own alone, not every one of an organisation you are in.
+OWN_JQ = '[.[] | select(.archived | not) | {repo: .full_name, pushed: .pushed_at}]'
 
 
 def folders():
@@ -142,13 +145,30 @@ def search_repos(q):
     return [r for r in answer["repos"] if isinstance(r, str) and re.fullmatch(REPO_NAME, r)]
 
 
+def own_repos(since):
+    """Your own repositories pushed to since then, the newest first; none if GitHub does not answer."""
+    try:
+        result = subprocess.run([gh(), "api", "-X", "GET", "user/repos", "-f", "affiliation=owner", "-f", "sort=pushed",
+                                 "-f", "per_page=" + str(MOST_REPOS), "--jq", OWN_JQ], capture_output=True, text=True, timeout=30)
+        answer = json.loads(result.stdout or "[]") if result.returncode == 0 else []
+    except Exception:  # a timeout, an answer that is no list: the rest still stands
+        return []
+    if not isinstance(answer, list):
+        return []
+    return [r["repo"] for r in answer if isinstance(r, dict) and isinstance(r.get("repo"), str) and re.fullmatch(REPO_NAME, r["repo"])
+            and isinstance(r.get("pushed"), str) and r["pushed"][:10] >= since]
+
+
 def repos(search):
-    """Your repositories, those with pull requests waiting for your review first, then by how much happens there."""
+    """Your repositories, those with pull requests waiting for your review first, then by how much happens there,
+    then (with no words to narrow them) your own you pushed to lately."""
     since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - RECENT_DAYS * 86400))
     recent = search_repos(f"{RECENT.format(since=since)} {search}".strip())
     waiting = search_repos(f"{WAITING} {search}".strip())
     names = list(dict.fromkeys(waiting + recent))  # first seen, newest first
-    ranked = sorted(names, key=lambda r: (-waiting.count(r), -recent.count(r), names.index(r)))[:MOST_REPOS]
+    ranked = sorted(names, key=lambda r: (-waiting.count(r), -recent.count(r), names.index(r)))
+    # (Words such as org:acme narrow the searches above; they cannot narrow this list.)
+    ranked = list(dict.fromkeys(ranked + ([] if search else own_repos(since))))[:MOST_REPOS]
     return [{"url": f"https://github.com/{r}/pulls", "title": r, "repo": r, "waiting": waiting.count(r), "recent": recent.count(r), "what": "repo"} for r in ranked]
 
 
