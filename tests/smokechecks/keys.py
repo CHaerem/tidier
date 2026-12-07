@@ -796,12 +796,20 @@ def alone_command_bar(m):
     # A part of it by its name: the page opens there, with that part unfolded.
     bar_open(m)
     bar_keys(m, "settings keys")
-    bar_rows_until(m, lambda rows: rows and rows[0]["title"] == "Settings: Keys")
+    rows = bar_rows_until(m, lambda rows: rows and rows[0]["title"] == "Settings: Keys")
     bar_keys(m, [ENTER])
-    wait_for_bar(m, False)
+    closed = wait_for_bar(m, False)
+    # The bar is closed before the page is opened: waited for here, as for Settings above. Without
+    # it ext_page found no settings page yet and opened one of its own, with no # (failing since
+    # 6 December, on busier runners). Should it fail again: what there was to choose, and which
+    # settings pages are open where.
+    seen = m.js(H + """for (let i = 0; i < 30 && !wins().some(w => w.gBrowser.tabs.some(t => url(t).includes("/settings/settings.html"))); i++) await wait(100);
+      return wins().flatMap((w, i) => w.gBrowser.tabs.filter(t => url(t).includes("/settings/settings.html")).map(t => [i, w === main(), url(t).split("/settings/")[1]]));""")
     r = ext_page(m, "/settings/settings.html", """for (let i = 0; i < 50 && !doc.getElementById("keys-section").open; i++) await wait(100);
       return {open: doc.getElementById("keys-section").open, hash: page.location.hash};""")
-    check("Settings: Keys opens the settings at Keys, unfolded", r == {"open": True, "hash": "#keys"}, str(r))
+    why = {"rows": [x["title"] for x in rows][:3], "bar closed": closed, "settings pages": seen,
+           "traces": [t for t in extension_message(m, {"type": "stats"}).get("traces", []) if "bar" in t][-6:]} if r != {"open": True, "hash": "#keys"} else {}
+    check("Settings: Keys opens the settings at Keys, unfolded", r == {"open": True, "hash": "#keys"}, f"{r} {why}")
     m.js(H + """const w = main(); for (const t of [...w.gBrowser.tabs]) if (url(t).includes("/settings/settings.html")) w.gBrowser.removeTab(t); await wait(500); return 1;""")
 
     # What you selected in the sidebar is what the commands act on. Its page in a tab stands
