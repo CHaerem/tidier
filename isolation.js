@@ -980,8 +980,11 @@ async function leaveTabsOf(keys) {
 
 // The command bar's table, where it is there (commandbar.js). Looked for once things
 // have loaded, since the order of the scripts decides nothing then.
-// (commandbar.js loads after this file; this runs once startIsolation has read storage, by then it is there.)
+// (commandbar.js loads after this file. This runs once startIsolation has read storage, which
+// was always after every script had run, until Nightly (December 2026) answered sooner: then
+// it waits for the page's load, which comes after the last of them.)
 function addToCommandBar() {
+  if (typeof BAR_COMMANDS === "undefined") return void globalThis.addEventListener?.("load", addToCommandBar, { once: true });
   if (BAR_COMMANDS.some(c => c.name === "clear-site-cookies")) return;
   BAR_COMMANDS.push(
     // Careful, as what closes tabs is: it signs you out (commandbar.js). A page with no site has nothing to clear or copy.

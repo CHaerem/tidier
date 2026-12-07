@@ -206,8 +206,12 @@ def alone_live_folders(m):
     open(m.fake_prs, "w").write(json.dumps({"folders": [], "asks": {"org:smoke -label:wip": [{"url": "https://example.org/?smoke-own-1", "title": "Mine", "number": 4, "repo": "r"}]}}))
     if os.path.exists(m.fake_prs + ".asked"):
         os.remove(m.fake_prs + ".asked")
+    # Live folders are folded under Other settings, and opened first, as you would: Firefox gives
+    # no focus to what is in a closed <details>, and the page then took the line for one nobody
+    # was typing in, and drew it away when the refused search was saved.
     r = ext_page(m, "/settings/settings.html", """await wait(800);
       const type = (input, text) => { input.focus(); input.value = text; input.dispatchEvent(new page.Event("input", page.JSON.parse('{"bubbles": true}'))); input.dispatchEvent(new page.Event("change", page.JSON.parse('{"bubbles": true}'))); };
+      doc.getElementById("live-section").open = true; await wait(100);
       doc.getElementById("add-live").click(); await wait(200);
       const line = doc.querySelector("#live-folders .line"), [name, text] = line.querySelectorAll("input"), [space, what] = line.querySelectorAll("select");
       const first = {focus: doc.activeElement === name, kinds: [...what.options].map(o => o.textContent), hint: text.placeholder};
